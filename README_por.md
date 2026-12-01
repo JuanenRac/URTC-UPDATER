@@ -261,7 +261,7 @@ Capturadas numa bancada de testes com dados de exemplo inventados e sem qualquer
 | Uma atualização avariada ou a meio deixa inutilizável uma instalação que funcionava | O candidato é clonado, fundido em avanço rápido (nunca um reinício forçado, pelo que as edições locais falham de forma visível) e compilado primeiro num clone de preparação; a instalação em uso só é substituída, com duas mudanças de nome de pasta, se essa compilação passar, e a anterior fica guardada como `<nome>.backup-xxxxxxxx` |
 | Uma verificação que aqui não pode ser executada | Um build-test que responde 75 significa que a validação não está disponível: a atualização é recusada, a não ser que a pessoa a aceite nas definições |
 | Um commit que ninguém assinou | Uma revisão sem assinatura válida é recusada por omissão; com `"signature_policy": "warn"` é instalada com um aviso |
-| Um pacote adulterado | Um pacote só é aceite se o tamanho, o SHA-256 e a assinatura Ed25519 coincidirem e vier dos servidores de transferência do GitHub; só é instalado depois de uma confirmação, nunca enquanto outra instalação corre, e a versão anterior pode ser restaurada |
+| Um pacote adulterado | Um pacote só é aceite se o tamanho, o SHA-256 e a assinatura Ed25519 coincidirem e, quando é transferido, vier dos servidores de transferência do GitHub (um pacote em disco é verificado com o seu `.sha256` e o seu `.sig`); só é instalado depois de uma confirmação, nunca enquanto outra instalação corre, e a versão anterior pode ser restaurada |
 | Perde-se o rasto do que foi feito | Cada instalação, atualização e restauro é escrito, com hora, máquina e utilizador, num registo encadeado por hashes |
 
 O resto da política segue, com as palavras do programa.

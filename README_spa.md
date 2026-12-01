@@ -281,7 +281,7 @@ Capturadas en un banco de pruebas con datos de ejemplo inventados y sin ninguna 
 | Una actualización rota o a medias deja inutilizable una instalación que funcionaba | El candidato se clona, se fusiona en avance rápido (nunca un reinicio forzado, de modo que las ediciones locales fallan a la vista) y se compila primero en un clon de preparación; la instalación en uso solo se sustituye, con dos renombrados de carpeta, si esa compilación pasa, y la anterior se conserva como `<nombre>.backup-xxxxxxxx` |
 | Una comprobación que aquí no puede ejecutarse | Un build-test que responde 75 significa que la validación no está disponible: la actualización se rechaza salvo que la persona la acepte en los ajustes |
 | Un commit que nadie firmó | Una revisión sin firma válida se rechaza por defecto; con `"signature_policy": "warn"` se instala con un aviso |
-| Un paquete manipulado | Un paquete solo se acepta si coinciden su tamaño, su SHA-256 y su firma Ed25519 y viene de los servidores de descarga de GitHub; se instala solo tras una confirmación, nunca mientras otra instalación corre, y se puede restaurar la versión anterior |
+| Un paquete manipulado | Un paquete solo se acepta si coinciden su tamaño, su SHA-256 y su firma Ed25519 y, cuando se descarga, viene de los servidores de descarga de GitHub (un paquete en disco se comprueba con su `.sha256` y su `.sig`); se instala solo tras una confirmación, nunca mientras otra instalación corre, y se puede restaurar la versión anterior |
 | Se pierde el rastro de lo que se hizo | Cada instalación, actualización y restauración se anota, con hora, equipo y usuario, en un registro encadenado por hashes |
 
 El resto de la política sigue, con las palabras del programa.

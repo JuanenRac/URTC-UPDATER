@@ -258,7 +258,7 @@ Captured on a test bench with made-up sample data and no real installation behin
 | A broken or half-finished update leaves a working install unusable | The candidate is cloned, fast-forward-merged (never a force reset, so local edits fail loudly) and built in a staging clone first; the live install is only replaced, by two directory renames, if that build passes, and the previous one is kept as `<name>.backup-xxxxxxxx` |
 | A build that cannot be run here | A build-test that answers 75 means the validation is unavailable: the update is refused unless the person accepts it in the settings |
 | A commit nobody signed | A revision without a valid signature is refused by default; with `"signature_policy": "warn"` it is installed with a warning |
-| A package that was tampered with | A package is accepted only if its size, its SHA-256 and its Ed25519 signature match and it comes from GitHub's download hosts; it is installed only after a confirmation, never while another install runs, and the previous version can be restored |
+| A package that was tampered with | A package is accepted only if its size, its SHA-256 and its Ed25519 signature match and, when it is downloaded, it comes from GitHub's download hosts (a package on disk is checked against its `.sha256` and `.sig`); it is installed only after a confirmation, never while another install runs, and the previous version can be restored |
 | A trace of what was done is lost | Every install, update and restore is written, with time, host and user, to a log chained by hashes |
 
 The rest of the policy follows, in the words of the program.
