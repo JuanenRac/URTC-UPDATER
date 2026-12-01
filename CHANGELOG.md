@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The table of threats no longer says every package comes from GitHub:** a package given with `--file` is read from disk and checked against its `.sha256` and `.sig`; only a downloaded one comes from the download hosts of GitHub. The eight languages follow.
+
 - **An update that finds nothing new no longer pushes the previous version out of the kept ones:** it still swaps in a freshly verified copy and keeps the old one, so a few of those used up the newest kept installations with copies of the same commit and the version that was really replaced was removed. Copies of the installed commit now count last when the oldest are removed, and `restore-backup` without a name brings back the previous version, not a copy of the current one.
 
 - **The firmware copy to the Flasher never rolls the firmware back:** when the Flasher already carries a newer image of a kind than the tool head repository (which was not updated yet), `firmware sync` says so and copies and moves nothing; before, the newer image was moved away and the older one copied over it.
