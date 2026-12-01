@@ -108,6 +108,16 @@ def plan(workspace: Path, public_key_hex: str | None = None) -> Plan:
         chosen.append(image)
     if result.refused:
         return result  # all or nothing: the set manifest describes every image, so a part of the set is never copied
+    if target.is_dir():
+        # the Flasher may already carry a NEWER image of a kind than the tool head repository (this one was not updated yet): copying would be a rollback of the firmware
+        for image in chosen:
+            parsed_image = firmware_names.parse_image_name(image.name)
+            for item in sorted(target.iterdir()):
+                carried = firmware_names.parse_image_name(item.name) if item.is_file() and item.name.endswith(".bin") else None
+                if parsed_image and carried and carried[:2] == parsed_image[:2] and _version(carried[2]) > _version(parsed_image[2]):
+                    result.problems.append(f"{item.name} of {TARGET_REPO} is newer than {image.name} of {SOURCE_REPO} (update {SOURCE_REPO} first)")
+        if result.problems:
+            return result  # a rollback of the firmware is never done by a copy: nothing is copied or moved
     for image in chosen:
         for name in sorted(path.name for path in source.iterdir() if path.is_file() and path.name.startswith(image.name)):
             _consider(result, source / name, target / name)
