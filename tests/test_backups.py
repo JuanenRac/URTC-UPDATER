@@ -341,3 +341,49 @@ def test_the_update_command_with_preview_prints_and_changes_nothing(tmp_path: Pa
     assert "Nothing was changed" in output
     assert git("rev-parse", "HEAD", cwd=remote.checkout) == before
     assert not list(remote.workspace.glob(f"{NAME}.backup-*"))
+
+
+# --- updates that find nothing new ------------------------------------------
+
+def test_updates_that_find_nothing_new_do_not_push_the_previous_version_out(tmp_path: Path, monkeypatch):
+    remote = make_remote(tmp_path)
+    monkeypatch.setattr(install, "github_repo_url", lambda _entry: str(remote.bare))
+    settings.save_settings(backups_to_keep=2)
+    remote.push("1.1.0", "v1.1")
+    for _ in range(4):  # the first one brings 1.1.0, the rest find the same commit and swap in a fresh copy of it
+        (result,) = install_or_update(entry(), remote.workspace)
+        assert result.ok, result.message
+    kept = list_backups(remote.workspace, NAME)[NAME]
+    assert len(kept) == 2
+    assert any('"1.0.0"' in (folder / "urtc.project.json").read_text(encoding="utf-8") for folder in kept), "the version that was replaced is gone"
+
+
+def test_restore_without_a_name_brings_back_the_previous_version_not_a_copy_of_the_current_one(tmp_path: Path, monkeypatch):
+    remote = make_remote(tmp_path)
+    monkeypatch.setattr(install, "github_repo_url", lambda _entry: str(remote.bare))
+    remote.push("1.1.0", "v1.1")
+    for _ in range(2):
+        (result,) = install_or_update(entry(), remote.workspace)
+        assert result.ok, result.message
+    restored = restore_backup(NAME, remote.workspace)
+    assert restored.ok, restored.message
+    assert '"1.0.0"' in (remote.checkout / "urtc.project.json").read_text(encoding="utf-8")
+
+
+def test_a_kept_copy_of_the_installed_commit_is_pruned_before_an_older_version(tmp_path: Path):
+    remote = make_remote(tmp_path)
+    live = remote.checkout
+    old_commit = git("rev-parse", "HEAD", cwd=live)
+    remote.push("1.1.0", "v1.1")
+    git("pull", "-q", "--ff-only", cwd=live)
+    older = tmp_path / "workspace" / f"{NAME}.backup-00000001"
+    git("clone", "-q", str(remote.bare), str(older), cwd=tmp_path)
+    git("checkout", "-q", old_commit, cwd=older)
+    copy = tmp_path / "workspace" / f"{NAME}.backup-00000002"
+    git("clone", "-q", str(remote.bare), str(copy), cwd=tmp_path)  # the same commit as the installation
+    stamp = time.time()
+    os.utime(older, (stamp - 100, stamp - 100))
+    os.utime(copy, (stamp, stamp))
+    removed = prune_backups(remote.workspace, keep=1, name=NAME)
+    assert removed == [copy]
+    assert older.exists() and not copy.exists()

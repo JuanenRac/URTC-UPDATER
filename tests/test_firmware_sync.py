@@ -165,3 +165,24 @@ def test_the_option_is_saved_and_can_be_switched_off_again(monkeypatch, capsys):
     assert saved == {fs.SETTING: True} and "ON" in capsys.readouterr().out
     assert fs.cmd_sync(argparse.Namespace(option="off", yes=False, dry_run=False, workspace=None)) == 0
     assert saved == {fs.SETTING: False}
+
+
+def test_a_newer_image_in_the_flasher_stops_the_copy_instead_of_rolling_the_firmware_back(workspace, capsys):
+    target = workspace / "URTC-FLASHER" / "firmware"
+    write_image(target, "URTC_MAIN_FIRMWARE_v0.5.0.bin", b"main-050" * 20)         # the Flasher is ahead of the tool head repository (0.4.1)
+    before = {item.name: item.read_bytes() for item in target.iterdir()}
+    work = fs.plan(workspace, PUBLIC)
+    assert work.copies == [] and work.replaced == [] and work.refused == []
+    assert len(work.problems) == 1 and "URTC_MAIN_FIRMWARE_v0.5.0.bin" in work.problems[0] and "newer" in work.problems[0]
+    assert fs.run(workspace, assume_yes=True, public_key_hex=PUBLIC) == 1
+    assert "cannot sync" in capsys.readouterr().out
+    with pytest.raises(ValueError):
+        fs.apply(workspace, work)                                                    # even carried out, nothing is copied or moved
+    assert {item.name: item.read_bytes() for item in target.iterdir()} == before
+    assert not (workspace / ".urtc-updater" / "firmware-replaced").exists()
+
+
+def test_an_image_of_another_kind_that_is_newer_in_the_flasher_does_not_matter(workspace):
+    write_image(workspace / "URTC-FLASHER" / "firmware", "URTC_MAIN_BOOTLOADER_v9.9.9.bin", b"boot" * 20)
+    work = fs.plan(workspace, PUBLIC)
+    assert work.problems == [] and "URTC_MAIN_FIRMWARE_v0.4.1.bin" in work.images

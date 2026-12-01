@@ -1074,6 +1074,34 @@ def _orphan_staging(workspace_root: Path, name: str | None = None) -> list[Path]
     return sorted(found)
 
 
+def _checkout_commit(folder: Path) -> str:
+    """The commit a checkout is at, or "" when it is not a git checkout or git cannot say (such a folder is never taken for a copy of another one)."""
+    if not (folder / ".git").is_dir():
+        return ""
+    try:
+        return _git_text(folder, "rev-parse", "HEAD")
+    except OSError:
+        return ""
+
+
+def _distinct_first(folders: list[Path], live: Path) -> list[Path]:
+    """`folders` (newest first) with the ones that hold a commit nobody else holds ahead of the copies of a commit that the installation, or a newer kept
+    folder, already has. An update that found nothing new still swaps in a freshly verified copy and keeps the old one, and without this a few of
+    those would push the last REAL previous version out of the kept ones."""
+    seen = {_checkout_commit(live)} - {""}
+    distinct: list[Path] = []
+    copies: list[Path] = []
+    for folder in folders:
+        commit = _checkout_commit(folder)
+        if commit and commit in seen:
+            copies.append(folder)
+            continue
+        if commit:
+            seen.add(commit)
+        distinct.append(folder)
+    return distinct + copies
+
+
 def prune_backups(
     workspace_root: Path,
     keep: int = DEFAULT_BACKUPS_TO_KEEP,
@@ -1085,8 +1113,8 @@ def prune_backups(
     each project (only that project when `name` is given). Returns the
     folders removed - or, with `dry_run`, the ones that would be."""
     removed: list[Path] = []
-    for folders in list_backups(workspace_root, name).values():
-        for folder in folders[max(keep, 0):]:
+    for project, folders in list_backups(workspace_root, name).items():
+        for folder in _distinct_first(folders, workspace_root / project)[max(keep, 0):]:
             if not dry_run:
                 _rmtree_best_effort(folder)
                 if folder.exists():
@@ -1139,7 +1167,8 @@ def _restore_backup_locked(name: str, workspace_root: Path, backup: str | None) 
         available = [folder for folder in available if folder.name == backup]
     if not available:
         return InstallResult(False, coded("restore_none_named", name=name, backup=backup) if backup else coded("restore_none", name=name))
-    chosen = available[0]
+    # Without a name the previous VERSION comes back: a kept copy of the commit that is installed now (left by an update that found nothing new) would change nothing.
+    chosen = available[0] if backup is not None else _distinct_first(available, path)[0]
     manifest_file = chosen / _PROFILE.manifest_file
     try:
         restored = parse_manifest(manifest_file.read_text(encoding="utf-8"), expected_name=name)
