@@ -211,8 +211,7 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
 - **Un fallo de red transitorio se reintenta; una respuesta
   definitiva nunca.** Cada petición real a GitHub (`_urlopen_with_retries`
   de `github_client.py`) reintenta hasta 3 veces con espera creciente, pero solo
-  cuando la conexión nunca llegó a obtener respuesta alguna (DNS/tiempo de espera/
-  reset). Un estado HTTP real que GitHub sí devolvió - 404, 500 o un 403 sin `Retry-After` -
+  cuando la conexión nunca llegó a obtener respuesta alguna (DNS/tiempo de espera/ reset) y para un 403 o 429 con `Retry-After` de como mucho 60 segundos (el límite secundario, que se espera). Un estado HTTP real que GitHub sí devolvió - 404, 500, un `Retry-After` más largo, el límite por hora -
   nunca se reintenta: GitHub ya respondió, y volver a golpearlo solo
   gastaría más límite de peticiones para el mismo resultado.
 - **Un catálogo remoto malformado falla de forma explícita; un proyecto

@@ -211,8 +211,8 @@ Wie die Teile dieses Repositorys zusammenpassen: wer es nutzt, was es enthält u
   endgültige Antwort nie.** Jede echte
   GitHub-Anfrage (`_urlopen_with_retries` in `github_client.py`)
   wiederholt bis zu 3-mal mit steigender Wartezeit, aber nur, wenn die Verbindung
-  überhaupt keine Antwort erhalten hat (DNS/Timeout/Reset). Ein echter
-  HTTP-Status, den GitHub tatsächlich zurückgegeben hat - 404, 500 oder ein 403 ohne `Retry-After` -
+  überhaupt keine Antwort erhalten hat (DNS/Timeout/Reset), und bei einem 403 oder 429 mit `Retry-After` von höchstens 60 Sekunden (das sekundäre Limit, es wird abgewartet). Ein echter
+  HTTP-Status, den GitHub tatsächlich zurückgegeben hat - 404, 500, ein längeres `Retry-After`, das stündliche Limit -
   wird nie wiederholt: GitHub hat bereits geantwortet, und ein erneuter
   Versuch würde nur mehr Anfragelimit für dasselbe Ergebnis verbrauchen.
 - **Ein fehlerhafter entfernter Katalog schlägt mit einer klaren Fehlermeldung fehl; ein

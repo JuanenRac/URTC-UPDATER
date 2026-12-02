@@ -212,8 +212,8 @@ Come si incastrano le parti di questo repository: chi lo usa, che cosa contiene 
   risposta definitiva mai.** Ogni richiesta reale a GitHub
   (`_urlopen_with_retries` di `github_client.py`) riprova fino a 3 volte
   con backoff, ma solo quando la connessione non ha mai ottenuto alcuna
-  risposta (DNS/timeout/reset). Uno stato HTTP reale che GitHub ha
-  effettivamente restituito - 404, 500 o un 403 senza `Retry-After` - non viene mai riprovato:
+  risposta (DNS/timeout/reset), e per un 403 o 429 con `Retry-After` di al massimo 60 secondi (il limite secondario, che si attende). Uno stato HTTP reale che GitHub ha
+  effettivamente restituito - 404, 500, un `Retry-After` più lungo, il limite orario - non viene mai riprovato:
   GitHub ha già risposto, e insistere consumerebbe solo altro rate limit
   per lo stesso risultato.
 - **Un catalogo remoto malformato fallisce in modo esplicito; un singolo
