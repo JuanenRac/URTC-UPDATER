@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+- **The copy of the compatibility table is current again:** the copy in `docs/` and the one inside the program follow the table of versions of the shared code, with the current version of the updater, the smart rack and the vision tool.
+
 ## [0.3.5] - Copies of the shared code are current
 
 - **Copies of the shared code are current:** The copies of the compatibility table and of the shared update code are current again (shared code 0.3.2).
