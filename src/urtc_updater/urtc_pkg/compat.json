@@ -38,14 +38,14 @@
       "repo": "URTC-GATEWAY",
       "title": "Gateway in front of the bus",
       "kind": "program",
-      "version": "0.1.1",
-      "common": "0.3.1"
+      "version": "0.1.2",
+      "common": "0.3.2"
     },
     {
       "repo": "URTC-TESTER",
       "title": "Tester",
       "kind": "program",
-      "version": "0.5.9",
+      "version": "0.6.0",
       "common": "0.3.0"
     },
     {
