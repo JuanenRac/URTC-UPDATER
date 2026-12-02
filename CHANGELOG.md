@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 - **The copy of the compatibility table is current again:** the copy in `docs/` and the one inside the program follow the table of versions of the shared code, with the current version of the updater, the smart rack and the vision tool.
 
+- **The copy of the shared update and evidence code is tested where it ships, and the coverage floor goes from 71 to 78 percent (measured 78.5):** the evidence report, the evidence history and its other records, the record signing, the self-update, the first start of the launcher and the compatibility and evidence modules are run against the copy inside this program (before, only the shared package tested them).
+
 ## [0.3.5] - Copies of the shared code are current
 
 - **Copies of the shared code are current:** The copies of the compatibility table and of the shared update code are current again (shared code 0.3.2).
