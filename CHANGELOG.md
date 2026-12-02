@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.3.5] - Copies of the shared code are current
 
 - **Copies of the shared code are current:** The copies of the compatibility table and of the shared update code are current again (shared code 0.3.2).
 
