@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "urtc_common_version": "0.3.2",
+  "urtc_common_version": "0.3.3",
   "files": {
     "compat.json": {
       "from": "generated/compat.json",
-      "sha256": "95795117b9aa881bf0420e92eb7c52e7bfac484d96d4c14f63bbc3478ded6974"
+      "sha256": "f04ef46447bea75b5fadbc300fa303f2dd64a660e32b433147b1c79981cf0e77"
     },
     "compat.py": {
       "from": "src/urtc_common/compat.py",
