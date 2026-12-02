@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Copies of the shared code are current:** The copies of the compatibility table and of the shared update code are current again (shared code 0.3.2).
+
 - **The copies of the shared code and of the compatibility table are current again:** the package modules and the table of versions follow the shared source. No behaviour changes.
 
 - **The table of threats no longer says every package comes from GitHub:** a package given with `--file` is read from disk and checked against its `.sha256` and `.sig`; only a downloaded one comes from the download hosts of GitHub. The eight languages follow.
