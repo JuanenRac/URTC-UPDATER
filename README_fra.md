@@ -211,8 +211,8 @@ Comment les parties de ce dépôt s'articulent : qui l'utilise, ce qu'il contien
   définitive jamais.** Chaque requête GitHub réelle (`_urlopen_with_retries`
   de `github_client.py`) réessaie jusqu'à 3 fois avec une attente croissante, mais
   uniquement quand la connexion n'a jamais obtenu de réponse du tout
-  (DNS/délai d'attente/reset). Un statut HTTP réel que GitHub a effectivement
-  renvoyé - 404, 500 ou un 403 sans `Retry-After` - n'est jamais réessayé : GitHub a déjà
+  (DNS/délai d'attente/reset), et pour un 403 ou 429 qui porte un `Retry-After` d'au plus 60 secondes (la limite secondaire, que l'on attend). Un statut HTTP réel que GitHub a effectivement
+  renvoyé - 404, 500, un `Retry-After` plus long, la limite horaire - n'est jamais réessayé : GitHub a déjà
   répondu, et insister ne ferait que consommer davantage de quota pour le
   même résultat.
 - **Un catalogue distant malformé échoue explicitement ; un seul projet
