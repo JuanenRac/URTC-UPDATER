@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The status table of the READMEs states the same test count as the rest of the page:** the table said 774 tests in the eight languages while the test section and the summary data say 779.
+
 - **The copy of the compatibility table is current again:** the copy in `docs/` and the one inside the program follow the table of versions of the shared code, with the current version of the updater, the smart rack and the vision tool.
 
 - **The copy of the shared update and evidence code is tested where it ships, and the coverage floor goes from 71 to 78 percent (measured 78.5):** the evidence report, the evidence history and its other records, the record signing, the self-update, the first start of the launcher and the compatibility and evidence modules are run against the copy inside this program (before, only the shared package tested them).
