@@ -48,7 +48,7 @@
 |---|---|
 | Versão | `0.3.5` |
 | Maturidade | Estabelecido |
-| Testes | 774 (`python -m pytest`) |
+| Testes | 779 (`python -m pytest`) |
 | Tecnologia | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
 | Destino | O PC de quem o usa |
 | Em hardware real | Não aplicável: nada aqui corre em hardware |
