@@ -6,15 +6,15 @@
       "repo": "URTC",
       "title": "Tool head firmware",
       "kind": "firmware",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "components": [
         {
           "name": "URTC_MAIN_FIRMWARE",
-          "version": "0.5.2"
+          "version": "0.5.3"
         },
         {
           "name": "URTC_MAIN_BOOTLOADER",
-          "version": "0.5.4"
+          "version": "0.5.5"
         },
         {
           "name": "URTC_SLAVE_FIRMWARE",
@@ -22,7 +22,7 @@
         },
         {
           "name": "URTC_SLAVE_BOOTLOADER",
-          "version": "0.3.6"
+          "version": "0.3.7"
         }
       ],
       "common": "0.3.3"
@@ -80,7 +80,7 @@
       "repo": "URTC-DOCS",
       "title": "Documentation generator",
       "kind": "program",
-      "version": "0.2.0"
+      "version": "0.2.1"
     },
     {
       "repo": "URTC-COMMON",
