@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Damaged files no longer stop the updater:** a line of the evidence log that is not an object, is nested too deeply or holds a damaged character is named by the chain check and left out of the lists, and the next attempt is still recorded (one such line made every later record fail); a settings file with an enormous number or deep nesting is taken as corrupt; a project manifest of that kind, or with a version too long to be a number, is refused as an invalid manifest. Tests added.
+
 - **The status table of the READMEs states the same test count as the rest of the page:** the table said 774 tests in the eight languages while the test section and the summary data say 779.
 
 - **The copy of the compatibility table is current again:** the copy in `docs/` and the one inside the program follow the table of versions of the shared code, with the current version of the updater, the smart rack and the vision tool.

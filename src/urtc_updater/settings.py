@@ -44,7 +44,7 @@ def load_settings() -> dict[str, Any]:
     try:
         raw = SETTINGS_PATH.read_text(encoding="utf-8-sig")   # an editor on Windows may add a byte-order mark
         data = json.loads(raw)
-    except (OSError, ValueError):   # ValueError: not JSON, or not UTF-8 (another encoding, or cut inside a character)
+    except (OSError, ValueError, RecursionError):   # ValueError: not JSON, or not UTF-8 (another encoding, or cut inside a character)
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -68,7 +68,7 @@ def settings_state() -> str:
         return "corrupt"
     try:
         data = json.loads(raw)
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):    # also a number with too many digits to read, or a text nested too deeply
         return "corrupt"
     return "ok" if isinstance(data, dict) else "corrupt"
 
@@ -143,7 +143,7 @@ def get_saved_lang() -> str | None:
         raw = _LEGACY_LANG_PATH.read_text(encoding="utf-8-sig")
         data = json.loads(raw)
         legacy_lang = data.get("lang") if isinstance(data, dict) else None
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, RecursionError):
         return None
     return legacy_lang if isinstance(legacy_lang, str) and legacy_lang else None
 

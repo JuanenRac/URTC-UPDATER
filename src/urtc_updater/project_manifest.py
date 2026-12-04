@@ -25,7 +25,7 @@ SCHEMA_VERSION = "1.0"
 SCHEMA_VERSION_COMPONENTS = "1.1"
 SUPPORTED_SCHEMA_VERSIONS = frozenset({SCHEMA_VERSION, SCHEMA_VERSION_COMPONENTS})
 ECOSYSTEM_ID = "URTC"
-VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:\.\d+)?$")
+VERSION_RE = re.compile(r"^\d{1,9}\.\d{1,9}\.\d{1,9}(?:\.\d{1,9})?$")    # bounded: a very long part could not be read as a number
 VALID_ROLES = frozenset({"api", "ui", "cli", "firmware", "library", "service", "tool"})
 VALID_MATURITY = frozenset({"scaffolding", "functional", "established", "production"})
 VALID_DEPLOYMENT_TARGETS = frozenset({"cm5", "user-pc", "mobile", "wearable", "dev-server"})
@@ -111,8 +111,8 @@ def parse_manifest(text: str, *, expected_name: str | None = None) -> ProjectMan
     """Parse and validate a v1 manifest without a third-party JSON Schema lib."""
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ManifestValidationError(f"invalid JSON: {exc.msg}") from exc
+    except (ValueError, RecursionError) as exc:    # not JSON, a number with too many digits to read, or nested too deeply
+        raise ManifestValidationError(f"invalid JSON: {getattr(exc, 'msg', exc)}") from exc
 
     if not isinstance(data, dict):
         raise ManifestValidationError("manifest root must be an object")

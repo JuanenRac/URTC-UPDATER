@@ -37,19 +37,31 @@ def _line_hash(previous_hash: str, line: dict[str, Any]) -> str:
     return hashlib.sha256((previous_hash + body).encode("utf-8")).hexdigest()
 
 
+def _parse_line(raw: str) -> dict[str, Any] | None:
+    """The object a line of the file holds, or None for a damaged line: not JSON, nested too deeply, not an object, or with half of a Unicode pair."""
+    try:
+        line = json.loads(raw)
+        json.dumps(line, ensure_ascii=False).encode("utf-8")
+    except (ValueError, RecursionError):
+        return None
+    return line if isinstance(line, dict) else None
+
+
+def _raw_lines(path: Path) -> list[str]:
+    """The lines that hold something. A damaged byte spoils its line, not the file."""
+    return [l for l in path.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+
+
 def _last_hash(path: Path) -> str:
     """The hash the next line must chain to: the last line's own hash, or for
     a file written before lines were chained, the hash of that raw line."""
     try:
-        lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        lines = _raw_lines(path)
     except OSError:
         return ""
     if not lines:
         return ""
-    try:
-        recorded = json.loads(lines[-1]).get("hash")
-    except ValueError:
-        recorded = None
+    recorded = (_parse_line(lines[-1]) or {}).get("hash")
     return recorded if isinstance(recorded, str) and recorded else hashlib.sha256(lines[-1].encode("utf-8")).hexdigest()
 
 
@@ -122,9 +134,10 @@ def record_attempt(
 def read_attempts(workspace_root: Path) -> list[dict[str, Any]]:
     path = workspace_root / EVIDENCE_DIRECTORY / EVIDENCE_FILE
     try:
-        return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
-    except (OSError, ValueError):
+        lines = _raw_lines(path)
+    except OSError:
         return []
+    return [line for line in map(_parse_line, lines) if line is not None]    # a damaged line is left out; verify_chain names it
 
 
 def verify_chain(workspace_root: Path) -> list[str]:
@@ -134,16 +147,15 @@ def verify_chain(workspace_root: Path) -> list[str]:
     one before it and match its own content."""
     path = workspace_root / EVIDENCE_DIRECTORY / EVIDENCE_FILE
     try:
-        raw_lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        raw_lines = _raw_lines(path)
     except OSError:
         return []
     problems: list[str] = []
     previous = ""
     chained = False
     for number, raw in enumerate(raw_lines, start=1):
-        try:
-            line = json.loads(raw)
-        except ValueError:
+        line = _parse_line(raw)
+        if line is None:
             problems.append(f"line {number}: not valid JSON")
             previous = hashlib.sha256(raw.encode("utf-8")).hexdigest()
             continue
