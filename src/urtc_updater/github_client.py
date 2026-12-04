@@ -291,7 +291,7 @@ def _fetch_discovered_manifest(owner: str, name: str, branch: str) -> RemoteStat
 def _load_repo_cache() -> dict:
     try:
         data = json.loads(REPO_LIST_CACHE_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -368,7 +368,7 @@ def discover_remote_projects(
             # resets, or that GITHUB_TOKEN raises the limit - all of
             # which describe_http_error() already knows how to say.
             raise RuntimeError(coded("net_list_failed", owner=owner, detail=describe_http_error(exc))) from exc
-        except (urllib.error.URLError, TimeoutError, socket.timeout, OSError, http.client.HTTPException, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, TimeoutError, socket.timeout, OSError, http.client.HTTPException, ValueError, RecursionError) as exc:
             raise RuntimeError(coded("net_list_failed", owner=owner, detail=str(exc))) from exc
         if not isinstance(payload, list):
             raise RuntimeError(coded("net_list_unexpected", owner=owner))
