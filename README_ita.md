@@ -42,7 +42,7 @@
 
 | | |
 |---|---|
-| Versione | `0.3.5` |
+| Versione | `0.3.6` |
 | Maturità | Consolidato |
 | Test | 942 (`python -m pytest`) |
 | Tecnologia | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
