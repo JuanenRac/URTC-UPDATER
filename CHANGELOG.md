@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copy of the shared code takes damaged files and odd values without a traceback:** a deeply nested release listing, update history or application description, a release listing whose assets are not a list, and an evidence record with a value of the wrong type or half of a Unicode pair are refused or skipped by the package, update and evidence code.
+
 - **Damaged files no longer stop the updater:** a line of the evidence log that is not an object, is nested too deeply or holds a damaged character is named by the chain check and left out of the lists, and the next attempt is still recorded (one such line made every later record fail); a settings file with an enormous number or deep nesting is taken as corrupt; a project manifest of that kind, or with a version too long to be a number, is refused as an invalid manifest. Tests added.
 
 - **The status table of the READMEs states the same test count as the rest of the page:** the table said 774 tests in the eight languages while the test section and the summary data say 779.
