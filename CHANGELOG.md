@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A history file that cannot be written no longer turns a finished update step into an error:** the shared update code is current again.
+
 ## [0.3.6] - Damaged files no longer stop the updater
 
 - **The copy of the shared code takes damaged files and odd values without a traceback:** a deeply nested release listing, update history or application description, a release listing whose assets are not a list, and an evidence record with a value of the wrong type or half of a Unicode pair are refused or skipped by the package, update and evidence code.
