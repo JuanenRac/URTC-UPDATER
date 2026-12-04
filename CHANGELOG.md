@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Current copies of the compatibility table and of the release notes tool:** the notes of a release are now refused when the table names another version of this project than the one released.
+
 - **A history file that cannot be written no longer turns a finished update step into an error:** the shared update code is current again.
 
 ## [0.3.6] - Damaged files no longer stop the updater
