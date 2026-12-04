@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "urtc_common_version": "0.3.3",
+  "urtc_common_version": "0.3.4",
   "files": {
     "compat.json": {
       "from": "generated/compat.json",
-      "sha256": "923f038dccf059a2e8a8b64ca76a334984ca0ad650b4028fb4f6f71433e49fc9"
+      "sha256": "e788cdbdba77222804908124e854782a2a1c026a76c0d335064c6d7171157c6c"
     },
     "compat.py": {
       "from": "src/urtc_common/compat.py",
@@ -16,11 +16,11 @@
     },
     "evidence.py": {
       "from": "src/urtc_common/evidence.py",
-      "sha256": "094ed0aaf0efc9aa32ee6cfecef1a09d57a3e09e14e6ae56877093d02839f971"
+      "sha256": "a5c9c263f93fde735cfd3d07db33d7acb2820f083637998274b85e02ebe5a9b9"
     },
     "evidence_history.py": {
       "from": "src/urtc_common/evidence_history.py",
-      "sha256": "5b15638e9766f3d168260cc055cc4cfa5a668822db5b7910dc55a61263e8b595"
+      "sha256": "a35a774ade4dfdde2f6d8a1f0a1f59e4127ea0f0435b3f31cc7ce933bc63b09b"
     },
     "evidence_history_qt.py": {
       "from": "src/urtc_common/evidence_history_qt.py",
@@ -60,7 +60,7 @@
     },
     "launcher.py": {
       "from": "src/urtc_common/launcher.py",
-      "sha256": "a78a716be4310bedcf9b42adbfbef3d19bbd2afc5f4dcaf97878d9bdc86d429b"
+      "sha256": "48db7ab050e0e96d48863e1cef29671bb95a930bfd55d48af70ac2630a78a150"
     },
     "record_signing.py": {
       "from": "src/urtc_common/record_signing.py",
@@ -68,7 +68,7 @@
     },
     "self_update.py": {
       "from": "src/urtc_common/self_update.py",
-      "sha256": "efcc6b9181d77740b6e025e346275dde261b1507e7089a2f708a167216a0ca84"
+      "sha256": "88c2bd24d8c9da950175456d9349546a229fc5201275d5f8b014158e3ef5b7dc"
     },
     "update_controller.py": {
       "from": "src/urtc_common/update_controller.py",
@@ -80,7 +80,7 @@
     },
     "update_service.py": {
       "from": "src/urtc_common/update_service.py",
-      "sha256": "3803e905860364dcd335290d5589ed2f958cb555d40aa5450bdba90d1e1f1f31"
+      "sha256": "e2f4d06e669c48726cb29c141e6831920455fe8d3c199f47485dbdc205fd2319"
     },
     "update_strings.py": {
       "from": "src/urtc_common/update_strings.py",
