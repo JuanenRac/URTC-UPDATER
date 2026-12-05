@@ -4,7 +4,7 @@
   "files": {
     "compat.json": {
       "from": "generated/compat.json",
-      "sha256": "8f72f796fc361f5cd6f9b452470655856c8f34f8f30785ffb8b044186a6db7f0"
+      "sha256": "f0865780bc09859e0dc712eaf2189db5507a9173abd05c68f1c71ab4a29104e3"
     },
     "compat.py": {
       "from": "src/urtc_common/compat.py",
