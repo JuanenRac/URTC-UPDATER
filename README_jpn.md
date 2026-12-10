@@ -43,7 +43,7 @@
 |---|---|
 | バージョン | `0.3.6` |
 | 成熟度 | 確立 |
-| テスト | 944 (`python -m pytest`) |
+| テスト | 950 (`python -m pytest`) |
 | 技術 | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
 | 対象 | 利用者の PC |
 | 実機での確認 | 対象外：ここにあるものはハードウェア上では動きません |
@@ -195,7 +195,7 @@ URTC-UPDATER は、URTC のリポジトリを持つ PC を最新に保つプロ�
 
 **build-test が返してよい答え：** 終了コード 0 は検証済み、それ以外はすべて失敗を意味します。ただし 75 は、検証が*利用できない*（必要なツールがインストールされていない）ことを意味します。その場合はそのように報告され、更新は拒否されます。設定で `validation_unavailable` を `accept` にする（または `URTC_UPDATER_ACCEPT_UNAVAILABLE_VALIDATION=1`）と許可できます。build-test はツリーを見つけたままの状態で残すべきです。git が追跡するファイルを変更した場合、昇格の前にそのファイルはコミット済みの内容に戻され、手順にどのファイルかが表示されます。
 
-**署名付きコミット（既定で必須。警告のみに戻すのは明示的な選択）：** 有効な署名のないリビジョン（`git verify-commit`：GPG キーリング、または `"allowed_signers_file"` / `URTC_UPDATER_ALLOWED_SIGNERS` を使う SSH）は拒否されます。`~/.urtc_updater_settings.json` に `"signature_policy": "warn"`（または `URTC_UPDATER_REQUIRE_SIGNED=0`、1 回の実行なら `--no-require-signed`。従来の `"require_signed_commits": false` も同じ意味）を設定すると、署名のないものもインストールされ、ウィンドウとコマンドラインの手順に署名がないことが表示されます。既定（`"signature_policy": "require"` または `URTC_UPDATER_REQUIRE_SIGNED=1`。従来の `"require_signed_commits": true` も同じ意味）では、候補（新規クローンの `HEAD`、または更新で取得した `FETCH_HEAD`）はマニフェストを読む前、何かをビルドする前に `git verify-commit` に合格する必要があり、拒否された候補はインストール済みのチェックアウトに触れません。署名者も固定するには、`"trusted_signers"` / `URTC_UPDATER_TRUSTED_SIGNERS` に鍵のフィンガープリント（GPG、または SSH の `SHA256:...`）を列挙します。列挙した鍵で署名されたリビジョンだけが署名済みとみなされます（任意：既定は空で無効）。
+**署名付きコミット（既定で必須。警告のみに戻すのは明示的な選択）：** 有効な署名のないリビジョン（`git verify-commit`：GPG キーリング、または `"allowed_signers_file"` / `URTC_UPDATER_ALLOWED_SIGNERS` を使う SSH）は拒否されます。`~/.urtc_updater_settings.json` に `"signature_policy": "warn"`（または `URTC_UPDATER_REQUIRE_SIGNED=0`、1 回の実行なら `--no-require-signed`。従来の `"require_signed_commits": false` も同じ意味）を設定すると、署名のないものもインストールされ、ウィンドウとコマンドラインの手順に署名がないことが表示されます。既定（`"signature_policy": "require"` または `URTC_UPDATER_REQUIRE_SIGNED=1`。従来の `"require_signed_commits": true` も同じ意味）では、候補（新規クローンの `HEAD`、または更新で取得した `FETCH_HEAD`）はマニフェストを読む前、何かをビルドする前に `git verify-commit` に合格する必要があり、拒否された候補はインストール済みのチェックアウトに触れません。既定ではメンテナーの SSH 鍵だけが有効です（公開鍵はアップデーターに組み込まれており、設定は不要です）。ほかの鍵を信頼するには、そのフィンガープリント（GPG、または SSH の `SHA256:...`）を `"trusted_signers"` / `URTC_UPDATER_TRUSTED_SIGNERS` に列挙するか、独自の `allowed_signers_file` を指定します。空のリスト（`[]`）は git が受け付ける署名をすべて受け付けます。
 
 **セキュリティオプション（どちらも既定はオン。ウィンドウのセキュリティボタン、`security` コマンド、設定ファイル、環境変数、コマンドラインから変更できます）：** 署名付きコミットを必須にするほかに、候補の*ビルド確認の実行前に確認する*こともできます（`"confirm_before_build": true`（既定）、`URTC_UPDATER_CONFIRM_BUILD=1`、`--confirm-build`）。候補を取得して検証し、プロジェクト、コミット、作成者、署名、変更されたビルド／ツールスクリプトを表示し、あなたが答えるまで何も実行しません。確認できるウィンドウもターミナルもない場合は安全側に倒れて失敗し、何も実行・インストールせず、答え方を表示します。無人実行では `--yes`、`URTC_UPDATER_ASSUME_YES=1`、または設定 "assume_yes_without_asking": true（既定はオフ）で明示的に「はい」と答えます。`"signature_policy": "warn"` と `"confirm_before_build": false` を設定すると従来の動作に戻ります。`--require-signed` / `--no-require-signed` と `--confirm-build` / `--no-confirm-build` は 1 回の実行にだけ有効で、保存済みの設定でオンの保護をオフにする実行はその旨を表示します。ウィンドウと `urtc-updater --cli security --require-signed off` は、低いレベルを保存する前に確認します。存在するのに読み取れない設定ファイルは、修復または削除されるまで「署名必須」として扱われます。ビルド確認には、アップデーターを実行しているインタープリター `URTC_PYTHON` も渡されるため、プロジェクトはシステムが最初に見つけた Python ではなく、その Python でテストします。
 
@@ -244,7 +244,7 @@ update <name>`。
 
 ## 🧪 テスト
 
-テストスイートは 944 件です（`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`。任意の依存関係がない場合は一部がスキップされます）。検出とマニフェスト、唯一のバージョンパーサー、ローカルサーバーに対する GitHub クライアント（再試行、エラー、不正なカタログ）、実際のローカル git リポジトリでのインストールと更新（ステージング用クローン、昇格、バックアップ、拒否、75 を返す build-test、ワークスペースの安全）、バックアップの復元と整理、署名付きコミットのポリシー、セキュリティオプション、署名付きパッケージとそのロールバック、証跡のチェーン、設定とプロファイル、8 言語のウィンドウテキストと Qt ブリッジ、そして画面なしで描いたウィンドウガイドの画像を検査します。CI では `python -m mypy` と `ruff check .` も実行します。
+テストスイートは 950 件です（`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`。任意の依存関係がない場合は一部がスキップされます）。検出とマニフェスト、唯一のバージョンパーサー、ローカルサーバーに対する GitHub クライアント（再試行、エラー、不正なカタログ）、実際のローカル git リポジトリでのインストールと更新（ステージング用クローン、昇格、バックアップ、拒否、75 を返す build-test、ワークスペースの安全）、バックアップの復元と整理、署名付きコミットのポリシー、セキュリティオプション、署名付きパッケージとそのロールバック、証跡のチェーン、設定とプロファイル、8 言語のウィンドウテキストと Qt ブリッジ、そして画面なしで描いたウィンドウガイドの画像を検査します。CI では `python -m mypy` と `ruff check .` も実行します。
 
 ### 運用とツール
 

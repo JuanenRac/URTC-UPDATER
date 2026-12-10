@@ -40,7 +40,7 @@
 |---|---|
 | 版本 | `0.3.6` |
 | 成熟度 | 成熟 |
-| 测试 | 944 (`python -m pytest`) |
+| 测试 | 950 (`python -m pytest`) |
 | 技术栈 | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
 | 目标 | 使用者的电脑 |
 | 真实硬件 | 不适用：这里的内容不在硬件上运行 |
@@ -185,7 +185,7 @@ URTC-UPDATER 是让装有 URTC 仓库的电脑保持最新的程序。它根据�
 
 **build-test 可以返回什么：** 退出码 0 表示已验证，其他任何退出码都表示失败，唯独 75 表示验证*不可用*（缺少它需要的工具）。这会如实报告并拒绝更新，除非你在设置中把 `validation_unavailable` 设为 `accept`（或设置 `URTC_UPDATER_ACCEPT_UNAVAILABLE_VALIDATION=1`）来接受。build-test 应让目录树保持原样：如果它修改了 git 跟踪的文件，该文件会在提升之前恢复为已提交的内容，步骤中会说明是哪些文件。
 
-**已签名提交（默认要求；改回仅警告需要明确选择）：** 没有有效签名的修订（`git verify-commit`：GPG 密钥环，或使用 `"allowed_signers_file"` / `URTC_UPDATER_ALLOWED_SIGNERS` 的 SSH）会被拒绝。在 `~/.urtc_updater_settings.json` 中设置 `"signature_policy": "warn"`（或 `URTC_UPDATER_REQUIRE_SIGNED=0`，单次运行可用 `--no-require-signed`；旧的 `"require_signed_commits": false` 含义相同）后，它仍会安装，窗口和命令行的步骤会说明它未签名。使用默认值（`"signature_policy": "require"` 或 `URTC_UPDATER_REQUIRE_SIGNED=1`；旧的 `"require_signed_commits": true` 含义相同）时，候选版本（新克隆的 `HEAD` 或更新所获取的 `FETCH_HEAD`）必须在读取其清单或构建任何内容之前通过 `git verify-commit`，被拒绝的候选版本不会改动已安装的检出。如需同时限定签名者，请在 `"trusted_signers"` / `URTC_UPDATER_TRUSTED_SIGNERS` 中列出密钥指纹（GPG，或 SSH `SHA256:...`）：此时只有由列出的密钥签名的修订才算已签名（可选：默认为空且关闭）。
+**已签名提交（默认要求；改回仅警告需要明确选择）：** 没有有效签名的修订（`git verify-commit`：GPG 密钥环，或使用 `"allowed_signers_file"` / `URTC_UPDATER_ALLOWED_SIGNERS` 的 SSH）会被拒绝。在 `~/.urtc_updater_settings.json` 中设置 `"signature_policy": "warn"`（或 `URTC_UPDATER_REQUIRE_SIGNED=0`，单次运行可用 `--no-require-signed`；旧的 `"require_signed_commits": false` 含义相同）后，它仍会安装，窗口和命令行的步骤会说明它未签名。使用默认值（`"signature_policy": "require"` 或 `URTC_UPDATER_REQUIRE_SIGNED=1`；旧的 `"require_signed_commits": true` 含义相同）时，候选版本（新克隆的 `HEAD` 或更新所获取的 `FETCH_HEAD`）必须在读取其清单或构建任何内容之前通过 `git verify-commit`，被拒绝的候选版本不会改动已安装的检出。默认只认可维护者的 SSH 密钥（其公钥已内置于更新器，无需任何配置）。若要信任其他密钥，请在 `"trusted_signers"` / `URTC_UPDATER_TRUSTED_SIGNERS` 中列出它们的指纹（GPG，或 SSH `SHA256:...`），或指定你自己的 `allowed_signers_file`；空列表（`[]`）接受 git 认可的任何签名。
 
 **安全选项（两者默认都开启；可通过窗口的“安全”按钮、`security` 命令、设置文件、环境变量和命令行修改）：** 除了要求已签名的提交，更新器还可以在运行候选版本的构建检查*之前先询问*（`"confirm_before_build": true`（默认）、`URTC_UPDATER_CONFIRM_BUILD=1`、`--confirm-build`）。它获取并验证候选版本，显示项目、提交、作者、签名以及已更改的构建或工具脚本，在你回答之前不运行任何东西；如果没有窗口也没有终端可询问，则按“失败即关闭”处理：不运行也不安装任何内容，并说明如何回答。无人值守的运行通过 `--yes`、`URTC_UPDATER_ASSUME_YES=1` 或设置 "assume_yes_without_asking": true（默认关闭）明确回答“是”。设置 `"signature_policy": "warn"` 和 `"confirm_before_build": false` 即可恢复先前的行为。`--require-signed` / `--no-require-signed` 和 `--confirm-build` / `--no-confirm-build` 只对一次运行有效，关闭已保存设置中开启的保护的运行会明确提示；窗口以及 `urtc-updater --cli security --require-signed off` 在保存较低级别之前会要求确认。存在但无法读取的设置文件会被视为“要求签名”，直到它被修复或删除。构建检查还会收到 `URTC_PYTHON`（运行更新器的解释器），因此项目用该 Python 测试，而不是系统最先找到的那个。
 
@@ -234,7 +234,7 @@ status` / `run.bat --cli install <name>` / `run.bat --cli update
 
 ## 🧪 测试
 
-测试套件共有 944 个测试（`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`；缺少可选依赖时有些会被跳过）：发现和清单、唯一的版本解析器、针对本地服务器的 GitHub 客户端（重试、错误、格式错误的目录）、在真实本地 git 仓库上的安装和更新（暂存、提升、备份、拒绝情形、返回 75 的 build-test、工作区安全）、恢复和清理备份、签名提交策略、安全选项、签名包及其回滚、证据链、设置和配置档案、八种语言的窗口文本和 Qt 桥接，以及无需屏幕绘制的窗口指南图片。CI 中会运行 `python -m mypy` 和 `ruff check .`。
+测试套件共有 950 个测试（`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`；缺少可选依赖时有些会被跳过）：发现和清单、唯一的版本解析器、针对本地服务器的 GitHub 客户端（重试、错误、格式错误的目录）、在真实本地 git 仓库上的安装和更新（暂存、提升、备份、拒绝情形、返回 75 的 build-test、工作区安全）、恢复和清理备份、签名提交策略、安全选项、签名包及其回滚、证据链、设置和配置档案、八种语言的窗口文本和 Qt 桥接，以及无需屏幕绘制的窗口指南图片。CI 中会运行 `python -m mypy` 和 `ruff check .`。
 
 ### 运维与工具
 

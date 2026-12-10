@@ -18,10 +18,13 @@ carries no valid GPG or SSH signature (`git verify-commit`):
 * `require` (what a fresh install uses): the candidate revision - the fresh clone's HEAD, or the fetched
   FETCH_HEAD of an update - must carry a valid signature BEFORE its manifest
   is read or anything in it is built. A refused candidate leaves the
-  installed checkout untouched. A GPG signature counts when it is good for any key in the keyring of the person who runs the updater (`git verify-commit` does not
-  pin the maintainer's key); for SSH signatures `allowed_signers_file` limits which keys are trusted.
+  installed checkout untouched.
 
-`trusted_signers` (optional, empty by default) pins who may have signed. It is a list of key fingerprints: GPG fingerprints (40 or 64 hex digits, spaces
+By default only the maintainer's key counts: the public half of the SSH key that signs the commits of these projects is built into this module, so nothing has
+to be configured. Naming an `allowed_signers_file` of your own, or a `trusted_signers` list, replaces that default; an empty list (`"trusted_signers": []`)
+accepts any signature that `git verify-commit` accepts (a GPG key of your keyring, or a key of your SSH allowed-signers file).
+
+`trusted_signers` pins who may have signed. It is a list of key fingerprints: GPG fingerprints (40 or 64 hex digits, spaces
 allowed; the signing key or its primary key) and SSH key fingerprints (`SHA256:...`, as `ssh-keygen -lf key.pub` prints them). With a list, a revision counts as
 signed only when `git verify-commit` accepts it AND its signer is in the list. An entry that is not a fingerprint matches nothing, so a typing mistake refuses
 instead of letting everything through.
@@ -46,6 +49,9 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -54,6 +60,10 @@ from .settings import load_settings, settings_state
 from .updater_core import PROFILE as _PROFILE
 
 SETTING_TRUSTED_SIGNERS = "trusted_signers"
+#: The public half of the key the maintainer signs commits with, and its fingerprint (`ssh-keygen -lf`): who is trusted when nothing else says who to trust.
+MAINTAINER_PRINCIPAL = "electrohobby3d@gmail.com"
+MAINTAINER_SSH_PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAcpaeJJD707g3MIOxSBU24QZ9Mpa8nrjgnz86sYgUeN"
+MAINTAINER_FINGERPRINT = "SHA256:J0I3PZkv0OJYrDsbDuW71jUTR6qprOaUXPtjvaUAFZQ"
 #: What an unusable setting turns into: an entry that no signer can match.
 _NOBODY = "(not a fingerprint)"
 _GPG_FINGERPRINT = re.compile(r"[0-9A-F]{40}|[0-9A-F]{64}")
@@ -74,7 +84,7 @@ def _fingerprint(entry: object) -> str:
 
 
 def parse_trusted_signers(value: object) -> tuple[str, ...]:
-    """The list of the settings file (a list, or a text with commas or semicolons). Nothing set gives an empty tuple: any signer `git verify-commit` accepts."""
+    """The list of the settings file (a list, or a text with commas or semicolons). An empty list gives an empty tuple: any signer `git verify-commit` accepts."""
     if value is None:
         return ()
     if isinstance(value, str):
@@ -108,7 +118,7 @@ class SignaturePolicy:
     allowed_signers_file: str | None = None
     #: True when the settings file exists but cannot be read: signatures are then required (unless the environment says otherwise) until it is fixed or removed.
     settings_unreadable: bool = False
-    #: Fingerprints that may have signed; empty: any signature that `git verify-commit` accepts.
+    #: Fingerprints that may have signed; empty: any signature that `git verify-commit` accepts. With the built-in default this is the maintainer's key alone.
     trusted_signers: tuple[str, ...] = ()
 
     @property
@@ -126,23 +136,39 @@ def current_policy() -> SignaturePolicy:
     required = security.effective_require_signed()
     signers = os.environ.get(_PROFILE.env_name("ALLOWED_SIGNERS")) or saved.get("allowed_signers_file")
     pinned = os.environ.get(_PROFILE.env_name("TRUSTED_SIGNERS")) or saved.get(SETTING_TRUSTED_SIGNERS)
-    return SignaturePolicy(required, signers if isinstance(signers, str) and signers else None, unreadable and required, parse_trusted_signers(pinned))
+    signers_file = signers if isinstance(signers, str) and signers else None
+    # nothing chosen by the person: the maintainer's key. A list (even an empty one) or an allowed-signers file of their own is their choice.
+    trusted = (MAINTAINER_FINGERPRINT,) if pinned is None and signers_file is None else parse_trusted_signers(pinned)
+    return SignaturePolicy(required, signers_file, unreadable and required, trusted)
+
+
+@contextmanager
+def _allowed_signers(policy: SignaturePolicy) -> Iterator[str | None]:
+    """The allowed-signers file git is given: the person's own, else, when the maintainer alone is trusted, a temporary one holding the built-in key."""
+    if policy.allowed_signers_file or policy.trusted_signers != (MAINTAINER_FINGERPRINT,):
+        yield policy.allowed_signers_file
+        return
+    with tempfile.TemporaryDirectory(prefix="urtc-signers-") as folder:
+        path = Path(folder) / "allowed_signers"
+        path.write_text(f"{MAINTAINER_PRINCIPAL} {MAINTAINER_SSH_PUBLIC_KEY}\n", encoding="utf-8", newline="\n")
+        yield str(path)
 
 
 def unsigned_reason(repo: Path, revision: str, policy: SignaturePolicy) -> str | None:
     """None when `revision` carries a signature that verifies (and, with `trusted_signers`, was made by one of them), otherwise why it does not (not signed, signed by a key that is not trusted, or git could not check).
     It does not depend on the policy mode: the warning of the default mode and the refusal of the strict one are built from it."""
-    cmd = ["git"]
-    if policy.allowed_signers_file:
-        if not Path(policy.allowed_signers_file).is_file():
-            return f"allowed signers file {policy.allowed_signers_file} does not exist"
-        cmd += ["-c", f"gpg.ssh.allowedSignersFile={policy.allowed_signers_file}"]
-    cmd += ["verify-commit"]
-    if policy.trusted_signers:
-        cmd.append("--raw")
-    cmd.append(revision)
+    if policy.allowed_signers_file and not Path(policy.allowed_signers_file).is_file():
+        return f"allowed signers file {policy.allowed_signers_file} does not exist"
     try:
-        result = subprocess.run(cmd, cwd=repo, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
+        with _allowed_signers(policy) as signers_file:
+            cmd = ["git"]
+            if signers_file:
+                cmd += ["-c", f"gpg.ssh.allowedSignersFile={signers_file}"]
+            cmd += ["verify-commit"]
+            if policy.trusted_signers:
+                cmd.append("--raw")
+            cmd.append(revision)
+            result = subprocess.run(cmd, cwd=repo, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return f"could not run git verify-commit: {exc}"
     if result.returncode != 0:

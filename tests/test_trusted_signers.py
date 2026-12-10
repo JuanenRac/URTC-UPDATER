@@ -6,6 +6,8 @@
 """The optional list of accepted signers: without it nothing changes; with it a good signature of a key that is not listed is refused."""
 from __future__ import annotations
 
+import base64
+import hashlib
 import subprocess
 from pathlib import Path
 
@@ -102,3 +104,41 @@ def test_a_real_ssh_signature_is_matched_by_its_key_fingerprint(tmp_path: Path):
     other = "SHA256:" + "A" * 43
     reason = verify_revision(local, "HEAD", SignaturePolicy(True, str(allowed), trusted_signers=(other,)))
     assert reason and "trusted_signers" in reason and fingerprint in reason
+
+
+def test_with_nothing_configured_only_the_maintainers_key_is_trusted():
+    assert current_policy().trusted_signers == (signature.MAINTAINER_FINGERPRINT,)
+
+
+def test_the_built_in_fingerprint_is_the_one_of_the_built_in_key():
+    blob = base64.b64decode(signature.MAINTAINER_SSH_PUBLIC_KEY.split()[1])
+    assert "SHA256:" + base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=") == signature.MAINTAINER_FINGERPRINT
+
+
+@pytest.mark.parametrize("saved", [{"trusted_signers": []}, {"allowed_signers_file": "/x/allowed"}])
+def test_a_choice_of_the_person_replaces_the_built_in_key(monkeypatch, saved):
+    monkeypatch.setattr(signature, "load_settings", lambda: saved)
+    assert current_policy().trusted_signers == ()
+
+
+def test_the_built_in_key_is_handed_to_git_in_a_file_that_does_not_stay(monkeypatch, tmp_path: Path):
+    seen: list[str] = []
+
+    def run(cmd, **_kwargs):
+        path = cmd[2].split("=", 1)[1]
+        seen.append(path)
+        assert signature.MAINTAINER_SSH_PUBLIC_KEY in Path(path).read_text(encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0, "", f'Good "git" signature for x with ED25519 key {signature.MAINTAINER_FINGERPRINT}\n')
+
+    monkeypatch.setattr(signature.subprocess, "run", run)
+    assert verify_revision(tmp_path, "HEAD", SignaturePolicy(True, trusted_signers=(signature.MAINTAINER_FINGERPRINT,))) is None
+    assert seen and not Path(seen[0]).exists()
+
+
+@needs_ssh_keygen
+def test_by_default_a_commit_signed_with_another_key_is_refused(tmp_path: Path):
+    key, _allowed = _signing_key(tmp_path)
+    remote = _remote_with_one_commit(tmp_path, signing_key=key)
+    local = tmp_path / "local"
+    git("clone", str(remote), str(local), cwd=tmp_path)
+    assert unsigned_reason(local, "HEAD", current_policy()) is not None
