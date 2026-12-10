@@ -43,7 +43,7 @@
 
 | | |
 |---|---|
-| Versión | `0.3.6` |
+| Versión | `0.3.7` |
 | Madurez | Establecido |
 | Tests | 950 (`python -m pytest`) |
 | Tecnología | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
