@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Current copy of the compatibility table:** it names the shared code the firmware and the gateway now carry.
+
 - **The maintainer's signing key is trusted by default, and only it:** the public half of the SSH key that signs the commits of these projects is built into the updater, so a signed revision verifies with nothing to configure and a revision signed by any other key is refused. A `trusted_signers` list or an `allowed_signers_file` of your own replaces the default, and `"trusted_signers": []` accepts any signature git accepts, as before.
 
 - **The compatibility table names the shared code each program really runs:** the Shared
