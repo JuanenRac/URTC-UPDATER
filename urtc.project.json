@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "ecosystem": "URTC",
   "name": "URTC-UPDATER",
-  "version": "0.3.7",
-  "min_common": "0.3.6",
+  "version": "0.3.8",
+  "min_common": "0.3.7",
   "role": "tool",
   "stack": "python",
   "technologies": [
