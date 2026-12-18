@@ -92,8 +92,8 @@
       "repo": "URTC-COMMON",
       "title": "Shared protocol and code",
       "kind": "library",
-      "version": "0.3.6",
-      "common": "0.3.6"
+      "version": "0.3.7",
+      "common": "0.3.7"
     }
   ]
 }

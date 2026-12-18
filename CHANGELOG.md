@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [0.3.8] - Current test count, shared-tool lock and a check for paths into user folders
 
+- **Current copies of the shared code:** they are those of version 0.3.7 of the shared code, with its table of versions.
+
 - **The README states the current number of tests:** the At a glance row and the Testing sentence of the eight README files say 953, the number the suite collects.
 
 - **The lock of the shared development tools lists the profile path check:** the header of `tools/_profile_paths.py` names this repository, and `tools/devtools.lock.json` carries the line of the file, now one of the shared files, so the check of the shared tools finds an edited copy of it.
