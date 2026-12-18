@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 """Damaged files on disk: evidence log, settings and project manifest are answered, never with an unhandled error."""
 import json
 
