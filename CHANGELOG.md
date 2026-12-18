@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copy of the compatibility table is current:** `docs/COMPATIBILITY.md` and `src/urtc_updater/urtc_pkg/compat.json` are refreshed from URTC-COMMON 0.3.7, so they name the next tool head firmware and the comparison with the shared code passes again.
+
 ## [0.3.8] - Current test count, shared-tool lock and a check for paths into user folders
 
 - **Current copies of the shared code:** they are those of version 0.3.7 of the shared code, with its table of versions.
