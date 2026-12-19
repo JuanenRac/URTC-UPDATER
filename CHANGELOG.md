@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.9] - A release installed while the Updater runs keeps its first-start protection
+
+- **An update installed while the program runs keeps its first-start protection:** the launcher judged the pending first start when the *old* release ended, so closing it normally dropped the protection of the new one, and ending it with an error rolled back a release that had never been started. It now judges only the release it ran, and a release rolled back before its first start no longer rolls back the working one as well. The copy of the shared launcher is taken again from URTC-COMMON.
+
 - **Every source file names its author and contact address:** the header of the source files, scripts and workflows carries `Copyright (C) 2026 JuanenRac (Electro Hobby 3D)` with the address (only that line changes; code of other makers, generated files and the copies of the shared code are left as they are), and `tools/ci_validate.py` runs the new `tools/_file_headers.py`, which fails when a file lacks it (`--fix` writes it). Tests in `tests/test_file_headers.py`.
 
 - **The copy of the compatibility table is current:** `docs/COMPATIBILITY.md` and `src/urtc_updater/urtc_pkg/compat.json` are refreshed from URTC-COMMON 0.3.7, so they name the next tool head firmware and the comparison with the shared code passes again.
