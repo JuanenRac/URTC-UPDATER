@@ -39,7 +39,7 @@
       "title": "Gateway in front of the bus",
       "kind": "program",
       "version": "0.1.5",
-      "common": "0.3.6"
+      "common": "0.3.8"
     },
     {
       "repo": "URTC-TESTER",
@@ -53,7 +53,7 @@
       "title": "Web studio",
       "kind": "program",
       "version": "0.5.9",
-      "common": "0.3.6"
+      "common": "0.3.8"
     },
     {
       "repo": "URTC-UPDATER",
@@ -67,14 +67,14 @@
       "title": "Smart rack",
       "kind": "firmware",
       "version": "0.3.2",
-      "common": "0.3.6"
+      "common": "0.3.8"
     },
     {
       "repo": "URTC-VISION-TOOL",
       "title": "Vision tool",
       "kind": "firmware",
       "version": "0.2.6",
-      "common": "0.3.6"
+      "common": "0.3.8"
     },
     {
       "repo": "URTC-DOCS",
