@@ -32,13 +32,13 @@
       "title": "Flasher",
       "kind": "program",
       "version": "0.6.6",
-      "common": "0.3.6"
+      "common": "0.3.7"
     },
     {
       "repo": "URTC-GATEWAY",
       "title": "Gateway in front of the bus",
       "kind": "program",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "common": "0.3.6"
     },
     {
@@ -46,7 +46,7 @@
       "title": "Tester",
       "kind": "program",
       "version": "0.6.5",
-      "common": "0.3.6"
+      "common": "0.3.7"
     },
     {
       "repo": "URTC-WEB-STUDIO",
@@ -60,7 +60,7 @@
       "title": "Updater",
       "kind": "program",
       "version": "0.3.9",
-      "common": "0.3.6"
+      "common": "0.3.7"
     },
     {
       "repo": "URTC-SMART-RACK",
@@ -80,7 +80,7 @@
       "repo": "URTC-DOCS",
       "title": "Documentation generator",
       "kind": "program",
-      "version": "0.2.2"
+      "version": "0.2.3"
     },
     {
       "repo": "URTC-DEVTOOLS",

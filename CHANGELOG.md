@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copies of the shared table and launcher follow URTC-COMMON again:** taken once more after the table was refreshed there, so the comparison with the shared code passes.
 - **The README says that trusting other signing keys is optional:** the sentence about the keys of signed commits now says so, in the eight languages, so the nightly check of claims across the family accepts it.
 
 ## [0.3.9] - A release installed while the Updater runs keeps its first-start protection
