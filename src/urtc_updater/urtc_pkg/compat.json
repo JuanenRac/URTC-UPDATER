@@ -6,15 +6,15 @@
       "repo": "URTC",
       "title": "Tool head firmware",
       "kind": "firmware",
-      "version": "0.5.6",
+      "version": "0.5.7",
       "components": [
         {
           "name": "URTC_MAIN_FIRMWARE",
-          "version": "0.5.6"
+          "version": "0.5.7"
         },
         {
           "name": "URTC_MAIN_BOOTLOADER",
-          "version": "0.5.8"
+          "version": "0.5.9"
         },
         {
           "name": "URTC_SLAVE_FIRMWARE",
@@ -66,14 +66,14 @@
       "repo": "URTC-SMART-RACK",
       "title": "Smart rack",
       "kind": "firmware",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "common": "0.3.6"
     },
     {
       "repo": "URTC-VISION-TOOL",
       "title": "Vision tool",
       "kind": "firmware",
-      "version": "0.2.5",
+      "version": "0.2.6",
       "common": "0.3.6"
     },
     {
@@ -92,8 +92,8 @@
       "repo": "URTC-COMMON",
       "title": "Shared protocol and code",
       "kind": "library",
-      "version": "0.3.7",
-      "common": "0.3.7"
+      "version": "0.3.8",
+      "common": "0.3.8"
     }
   ]
 }
