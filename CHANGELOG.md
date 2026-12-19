@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copies of the table of versions are current:** taken again from the shared code after the latest releases.
+
 ## [0.3.9] - A release installed while the Updater runs keeps its first-start protection
 
 - **An update installed while the program runs keeps its first-start protection:** the launcher judged the pending first start when the *old* release ended, so closing it normally dropped the protection of the new one, and ending it with an error rolled back a release that had never been started. It now judges only the release it ran, and a release rolled back before its first start no longer rolls back the working one as well. The copy of the shared launcher is taken again from URTC-COMMON.

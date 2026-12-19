@@ -32,7 +32,7 @@
       "title": "Flasher",
       "kind": "program",
       "version": "0.6.6",
-      "common": "0.3.7"
+      "common": "0.3.8"
     },
     {
       "repo": "URTC-GATEWAY",
@@ -46,7 +46,7 @@
       "title": "Tester",
       "kind": "program",
       "version": "0.6.5",
-      "common": "0.3.7"
+      "common": "0.3.8"
     },
     {
       "repo": "URTC-WEB-STUDIO",
@@ -60,7 +60,7 @@
       "title": "Updater",
       "kind": "program",
       "version": "0.3.9",
-      "common": "0.3.7"
+      "common": "0.3.8"
     },
     {
       "repo": "URTC-SMART-RACK",
