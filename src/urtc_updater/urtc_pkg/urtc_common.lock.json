@@ -4,7 +4,7 @@
   "files": {
     "compat.json": {
       "from": "generated/compat.json",
-      "sha256": "24a7d85302ab5dd86f76d406a60f87a8472a65c1ab7839c8bcb38561cec47a66"
+      "sha256": "bb4bf9217798558cfecd636efd8e1689bd6cdb7e1cb0a0350ca5dd24d2bff7cd"
     },
     "compat.py": {
       "from": "src/urtc_common/compat.py",
@@ -60,7 +60,7 @@
     },
     "launcher.py": {
       "from": "src/urtc_common/launcher.py",
-      "sha256": "48db7ab050e0e96d48863e1cef29671bb95a930bfd55d48af70ac2630a78a150"
+      "sha256": "411ad3bd0f99cd77355714442d13e934fbc4995f3faefd0d3dd2cc1e268981f6"
     },
     "record_signing.py": {
       "from": "src/urtc_common/record_signing.py",

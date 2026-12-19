@@ -31,7 +31,7 @@
       "repo": "URTC-FLASHER",
       "title": "Flasher",
       "kind": "program",
-      "version": "0.6.5",
+      "version": "0.6.6",
       "common": "0.3.6"
     },
     {
@@ -45,14 +45,14 @@
       "repo": "URTC-TESTER",
       "title": "Tester",
       "kind": "program",
-      "version": "0.6.4",
+      "version": "0.6.5",
       "common": "0.3.6"
     },
     {
       "repo": "URTC-WEB-STUDIO",
       "title": "Web studio",
       "kind": "program",
-      "version": "0.5.8",
+      "version": "0.5.9",
       "common": "0.3.6"
     },
     {
