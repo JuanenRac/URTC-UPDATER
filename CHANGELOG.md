@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The steps of the self-update are tested at their edges:** the options and where they come from (settings, environment), the folder of the releases on each system, a listing that is cut, too big or not JSON, a download that is cut, a package that fails the check (deleted and noted), a package taken from a file with a wrong name, platform or version or without its checksum and signature, the confirmation, the first start of a new release and a pending file that cannot be removed. 40 new tests; the README says 998.
+
 ### Changed
 
 - The README now starts with the name and e-mail of the author.
