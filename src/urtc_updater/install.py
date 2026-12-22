@@ -1023,8 +1023,8 @@ def _command_output(result: subprocess.CompletedProcess[str]) -> str:
 #: How many previous installations of one project are kept after an update.
 DEFAULT_BACKUPS_TO_KEEP = 2
 
-_BACKUP_FOLDER = re.compile(r"^(?P<name>.+)\.backup-[0-9a-f]{8}$")
-_STAGING_FOLDER = re.compile(r"^\.(?P<name>.+)\.(?:update|clone)-[0-9a-f]{32}$")
+_BACKUP_FOLDER = re.compile(r"^(?P<name>.+)\.backup-[0-9a-f]{8}\Z")    # \Z, not $: "$" also accepts a final line break
+_STAGING_FOLDER = re.compile(r"^\.(?P<name>.+)\.(?:update|clone)-[0-9a-f]{32}\Z")
 
 
 def backups_to_keep() -> int:

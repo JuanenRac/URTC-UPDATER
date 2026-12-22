@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A folder name that ends in a line break is no longer taken for a kept installation or a staging folder:** the patterns that recognise `NAME.backup-<8 hex>` and `.NAME.update-<32 hex>` / `.NAME.clone-<32 hex>` ended in `$`, which also accepts a final line break, so such a folder could be listed, pruned, cleaned or restored as if the updater had made it. They now end in `\Z`. Test in `tests/test_backups.py`.
+
 - **The steps of the self-update are tested at their edges:** the options and where they come from (settings, environment), the folder of the releases on each system, a listing that is cut, too big or not JSON, a download that is cut, a package that fails the check (deleted and noted), a package taken from a file with a wrong name, platform or version or without its checksum and signature, the confirmation, the first start of a new release and a pending file that cannot be removed. 40 new tests; the README says 998.
 
 ### Changed
