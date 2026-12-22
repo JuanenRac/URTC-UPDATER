@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The README states the current number of tests:** the At a glance row and the text of the eight README files say 1021, the number the suite collects.
+
 - **A version text takes plain ASCII digits only:** `Version.from_string` read each part with `int()`, which also accepts underscores (`1_0` was 10), a sign, blanks and digits of other scripts, so a text that is not a version was read as one. A part is now ASCII digits or the text is refused with the same error as before. Tests in `tests/test_version_strictness.py`, which also cover the header patterns (fewer than three groups, the optional fourth group, one line per field, the first match winning).
 
 - **Discovery no longer skips a folder whose name only ends like a backup plus a line break:** the check for the updater's own `NAME.backup-<8 hex>` folders ended in `$`, which also accepts a final line break, so a real project folder named that way was left out of the workspace. It now ends in `\Z`. Test in `tests/test_workspace_safety.py`.
