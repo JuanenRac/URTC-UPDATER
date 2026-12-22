@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The `min_common` reader only accepts ASCII digits:** the shared `common_gate.py` matched versions with `\d`, which also takes Arabic-Indic and fullwidth digits, so a `min_common` written with them was read as a version. It now uses `[0-9]` and ends with `\Z`; the same change is in every copy of the file and the digest in the tests is updated. Test in `tests/test_common_gate.py`.
+
 - **Discovery no longer skips a folder whose name only ends like a backup plus a line break:** the check for the updater's own `NAME.backup-<8 hex>` folders ended in `$`, which also accepts a final line break, so a real project folder named that way was left out of the workspace. It now ends in `\Z`. Test in `tests/test_workspace_safety.py`.
 
 - **A folder name that ends in a line break is no longer taken for a kept installation or a staging folder:** the patterns that recognise `NAME.backup-<8 hex>` and `.NAME.update-<32 hex>` / `.NAME.clone-<32 hex>` ended in `$`, which also accepts a final line break, so such a folder could be listed, pruned, cleaned or restored as if the updater had made it. They now end in `\Z`. Test in `tests/test_backups.py`.
