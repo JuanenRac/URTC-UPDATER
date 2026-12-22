@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The shared update module is refreshed:** `urtc_pkg/self_update.py` is copied again from URTC-COMMON with the tool, so the stricter version pattern (anchored at the end of the text) and the size check (a boolean is not a size) reach this tool. The lock file is rewritten with it; no hand edits.
+
 - **The steps of the self-update are tested at their edges:** the options and where they come from (settings, environment), the folder of the releases on each system, a listing that is cut, too big or not JSON, a download that is cut, a package that fails the check (deleted and noted), a package taken from a file with a wrong name, platform or version or without its checksum and signature, the confirmation, the first start of a new release and a pending file that cannot be removed. 40 new tests; the README says 998.
 
 ### Changed
