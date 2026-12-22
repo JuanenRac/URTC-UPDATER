@@ -62,6 +62,7 @@ def test_leftover_name_rules():
     assert is_updater_leftover("URTC-X.backup-0123abcd")
     assert not is_updater_leftover("URTC-X")
     assert not is_updater_leftover("URTC-X.backup")
+    assert not is_updater_leftover("URTC-X.backup-0123abcd\n")
 
 
 # --- instance lock -----------------------------------------------------------

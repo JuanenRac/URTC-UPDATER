@@ -387,3 +387,11 @@ def test_a_kept_copy_of_the_installed_commit_is_pruned_before_an_older_version(t
     removed = prune_backups(remote.workspace, keep=1, name=NAME)
     assert removed == [copy]
     assert older.exists() and not copy.exists()
+
+
+def test_folder_name_patterns_refuse_a_final_line_break():
+    """A folder name ending in a line break is not one the updater made, so it is never listed, pruned or restored."""
+    assert install._BACKUP_FOLDER.match("URTC-X.backup-0123abcd")
+    assert install._BACKUP_FOLDER.match("URTC-X.backup-0123abcd\n") is None
+    assert install._STAGING_FOLDER.match(".URTC-X.update-" + "a" * 32)
+    assert install._STAGING_FOLDER.match(".URTC-X.clone-" + "a" * 32 + "\n") is None
