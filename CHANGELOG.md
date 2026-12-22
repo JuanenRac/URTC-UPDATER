@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The shared evidence and update modules are refreshed:** `src/urtc_updater/urtc_pkg/evidence.py` and `src/urtc_updater/urtc_pkg/update_service.py` are copied again from URTC-COMMON with the tool, so the time, the version and the package name of an evidence record are read as plain ASCII with no trailing line break. The lock file is rewritten with them; no hand edits.
+
 - **The README states the current number of tests:** the At a glance row and the text of the eight README files say 1021, the number the suite collects.
 
 - **A version text takes plain ASCII digits only:** `Version.from_string` read each part with `int()`, which also accepts underscores (`1_0` was 10), a sign, blanks and digits of other scripts, so a text that is not a version was read as one. A part is now ASCII digits or the text is refused with the same error as before. Tests in `tests/test_version_strictness.py`, which also cover the header patterns (fewer than three groups, the optional fourth group, one line per field, the first match winning).
