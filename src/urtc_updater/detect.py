@@ -22,7 +22,7 @@ from .version_parse import Version
 #: clones and the kept previous installation, `<name>.backup-<8 hex>`):
 #: they carry a copy of a project's manifest under a different folder name,
 #: so they are never projects of their own.
-_BACKUP_NAME = re.compile(r"\.backup-[0-9a-f]{8}$")
+_BACKUP_NAME = re.compile(r"\.backup-[0-9a-f]{8}\Z")    # \Z, not $: "$" also accepts a final line break
 
 
 def is_updater_leftover(folder_name: str) -> bool:
