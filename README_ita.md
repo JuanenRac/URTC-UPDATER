@@ -48,7 +48,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Versione | `0.3.9` |
+| Versione | `0.4.0` |
 | Maturità | Consolidato |
 | Test | 1022 (`python -m pytest`) |
 | Tecnologia | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |

@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.4.0] - Strict version and folder-name checks, self-update edge tests and refreshed shared modules
+
+- **The shared copies are those of URTC-COMMON 0.3.9:** the compatibility table in `docs/` and its data in `urtc_pkg/compat.json` are copied again with the tool.
+
 - **The README states the current number of tests:** the At a glance row and the text of the eight README files say 1022, the number the suite collects.
 
 - **The shared evidence and update modules are refreshed:** `src/urtc_updater/urtc_pkg/evidence.py` and `src/urtc_updater/urtc_pkg/update_service.py` are copied again from URTC-COMMON with the tool, so the time, the version and the package name of an evidence record are read as plain ASCII with no trailing line break. The lock file is rewritten with them; no hand edits.
