@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The pictures of the window are taken again:** they showed an earlier version of the program; they are drawn by the capture tool of the repository with made-up data.
+
 ## [0.4.0] - Strict version and folder-name checks, self-update edge tests and refreshed shared modules
 
 - **The shared copies are those of URTC-COMMON 0.3.9:** the compatibility table in `docs/` and its data in `urtc_pkg/compat.json` are copied again with the tool.
