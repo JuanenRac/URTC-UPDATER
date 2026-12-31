@@ -151,7 +151,7 @@ def test_diverged_pull_fails_without_resetting_local_checkout(tmp_path: Path):
     result = clone_or_pull(entry(), tmp_path)
 
     assert not result.ok
-    assert "merge --ff-only failed" in result.message
+    assert "unpushed commits" in result.message   # refused before anything is merged or replaced
     assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=local, text=True).strip() == local_head
     assert (local / "state.txt").read_text(encoding="utf-8") == "local\n"
 

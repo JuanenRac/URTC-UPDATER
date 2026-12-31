@@ -167,7 +167,7 @@ def test_restore_needs_a_kept_installation_and_reports_the_result(bridge, monkey
     assert calls == [NAME] and lines == [f"{NAME}: Restored."]
 
 
-def test_the_restore_button_needs_an_installed_project_with_a_kept_installation(bridge, monkeypatch):
+def test_the_restore_button_needs_a_kept_installation_also_for_a_missing_project(bridge, monkeypatch):
     bridge._locals = [_local()]
     bridge._selected = NAME
     monkeypatch.setattr(qt_gui, "list_backups", lambda root, name=None: {})
@@ -175,7 +175,7 @@ def test_the_restore_button_needs_an_installed_project_with_a_kept_installation(
     monkeypatch.setattr(qt_gui, "list_backups", lambda root, name=None: {NAME: [Path("kept")]})
     assert bridge.canRestore is True
     bridge._locals = [_local(installed=False)]
-    assert bridge.canRestore is False
+    assert bridge.canRestore is True
 
 
 # -- the Firmware window: check the signature of an image, open the Flasher with it ------------------------------------------------------------------------
