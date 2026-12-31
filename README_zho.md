@@ -44,9 +44,9 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| 版本 | `0.4.0` |
+| 版本 | `0.4.1` |
 | 成熟度 | 成熟 |
-| 测试 | 1022 (`python -m pytest`) |
+| 测试 | 1034 (`python -m pytest`) |
 | 技术栈 | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
 | 目标 | 使用者的电脑 |
 | 真实硬件 | 不适用：这里的内容不在硬件上运行 |
@@ -195,6 +195,8 @@ URTC-UPDATER 是让装有 URTC 仓库的电脑保持最新的程序。它根据�
 
 **安全选项（两者默认都开启；可通过窗口的“安全”按钮、`security` 命令、设置文件、环境变量和命令行修改）：** 除了要求已签名的提交，更新器还可以在运行候选版本的构建检查*之前先询问*（`"confirm_before_build": true`（默认）、`URTC_UPDATER_CONFIRM_BUILD=1`、`--confirm-build`）。它获取并验证候选版本，显示项目、提交、作者、签名以及已更改的构建或工具脚本，在你回答之前不运行任何东西；如果没有窗口也没有终端可询问，则按“失败即关闭”处理：不运行也不安装任何内容，并说明如何回答。无人值守的运行通过 `--yes`、`URTC_UPDATER_ASSUME_YES=1` 或设置 "assume_yes_without_asking": true（默认关闭）明确回答“是”。设置 `"signature_policy": "warn"` 和 `"confirm_before_build": false` 即可恢复先前的行为。`--require-signed` / `--no-require-signed` 和 `--confirm-build` / `--no-confirm-build` 只对一次运行有效，关闭已保存设置中开启的保护的运行会明确提示；窗口以及 `urtc-updater --cli security --require-signed off` 在保存较低级别之前会要求确认。存在但无法读取的设置文件会被视为“要求签名”，直到它被修复或删除。构建检查还会收到 `URTC_PYTHON`（运行更新器的解释器），因此项目用该 Python 测试，而不是系统最先找到的那个。
 
+签名发布版本与您的本地工作：当最新的提交没有用受信任的密钥签名时，只需最新发布版本的签名标签即可，安装的就是该发布版本。更新会保留 dist/、您的 git 设置和钩子，以及在检查新副本期间发生的改动；当检出目录中有 stash、从未推送的提交或链接的工作副本，或者有程序正在其中运行时，更新会被拒绝。中途被打断的替换会在下次启动时撤销，清理副本时也绝不会删除某个项目的唯一副本。
+
 ## 🔌 接口
 
 不带参数运行时程序会打开 Qt Quick 窗口，并通过 `--cli` 提供完整的命令行（不需要显示器，也不需要 PySide6）：`status [--offline]`、`install 项目`、`update 项目 [--preview]`、`restore-backup 项目 [--list]`、`clean-backups [--keep N] [--dry-run]`、`check [--notify] [--quiet]`（有可更新内容时退出码为 10）、`package list|check|install|rollback`、`evidence [--export FILE]` 和 `security`。每个命令、选项和退出码以及真实输出见 [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md)；窗口在 [docs/QML_DESKTOP_GUI.md](docs/QML_DESKTOP_GUI.md) 中说明。维护和工作站命令的作用如下：
@@ -240,7 +242,7 @@ status` / `run.bat --cli install <name>` / `run.bat --cli update
 
 ## 🧪 测试
 
-测试套件共有 1022 个测试（`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`；缺少可选依赖时有些会被跳过）：发现和清单、唯一的版本解析器、针对本地服务器的 GitHub 客户端（重试、错误、格式错误的目录）、在真实本地 git 仓库上的安装和更新（暂存、提升、备份、拒绝情形、返回 75 的 build-test、工作区安全）、恢复和清理备份、签名提交策略、安全选项、签名包及其回滚、证据链、设置和配置档案、八种语言的窗口文本和 Qt 桥接，以及无需屏幕绘制的窗口指南图片。CI 中会运行 `python -m mypy` 和 `ruff check .`。
+测试套件共有 1034 个测试（`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`；缺少可选依赖时有些会被跳过）：发现和清单、唯一的版本解析器、针对本地服务器的 GitHub 客户端（重试、错误、格式错误的目录）、在真实本地 git 仓库上的安装和更新（暂存、提升、备份、拒绝情形、返回 75 的 build-test、工作区安全）、恢复和清理备份、签名提交策略、安全选项、签名包及其回滚、证据链、设置和配置档案、八种语言的窗口文本和 Qt 桥接，以及无需屏幕绘制的窗口指南图片。CI 中会运行 `python -m mypy` 和 `ruff check .`。
 
 ### 运维与工具
 

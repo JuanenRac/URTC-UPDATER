@@ -48,9 +48,9 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.4.0` |
+| Version | `0.4.1` |
 | Maturity | Established |
-| Tests | 1022 (`python -m pytest`) |
+| Tests | 1034 (`python -m pytest`) |
 | Stack | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
 | Target | The PC of the person using it |
 | On real hardware | Not applicable: nothing here runs on hardware |
@@ -275,6 +275,8 @@ The rest of the policy follows, in the words of the program.
 
 **Security options (both on by default; changeable from the window's Security button, the `security` command, the settings file, the environment and the command line):** besides requiring signed commits, the updater can *ask before the build check* of a candidate runs (`"confirm_before_build": true`, the default; `URTC_UPDATER_CONFIRM_BUILD=1`, `--confirm-build`). It fetches and validates the candidate, shows the project, the commit, its author, its signature and the build or tool scripts that changed, and runs nothing until you answer; with no window and no terminal to ask, it fails closed: it runs nothing, installs nothing and says how to answer. Unattended runs answer yes explicitly with `--yes`, `URTC_UPDATER_ASSUME_YES=1` or the setting "assume_yes_without_asking": true (off by default). Setting `"signature_policy": "warn"` and `"confirm_before_build": false` goes back to the previous behaviour. `--require-signed` / `--no-require-signed` and `--confirm-build` / `--no-confirm-build` apply to one run, and a run that turns off a protection that the saved settings have on says so; the window, and `urtc-updater --cli security --require-signed off`, ask for confirmation before saving a lower level. A settings file that exists but cannot be read counts as "signatures required" until it is fixed or removed. The build check is also told `URTC_PYTHON`, the interpreter that runs the updater, so a project tests with that Python and not with whichever one the system finds first.
 
+Signed releases and your local work: when the newest commit is not signed by a trusted key, the signed tag of the latest release is enough and that release is installed. An update carries dist/, your git settings and hooks and what changed while the new copy was checked; it is refused when the checkout has stashes, commits never pushed or linked working copies, or while a program is running from it. A swap cut in the middle is undone at the next start, and cleaning copies never removes the only one of a project.
+
 ## 🔌 Interfaces
 
 The program starts the Qt Quick window when it is run without arguments and has a full command line with `--cli` (it needs no display and no PySide6): `status [--offline]`, `install PROJECT`, `update PROJECT [--preview]`, `restore-backup PROJECT [--list]`, `clean-backups [--keep N] [--dry-run]`, `check [--notify] [--quiet]` (exit code 10 when something can be updated), `package list|check|install|rollback`, `evidence [--export FILE]` and `security`. Every command, flag and exit code, with real output, is in [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md); the window is described in [docs/QML_DESKTOP_GUI.md](docs/QML_DESKTOP_GUI.md). What the housekeeping and station commands do:
@@ -321,7 +323,7 @@ Which versions of the URTC programs work together, and which protocol version ea
 
 ## 🧪 Testing
 
-The suite has 1022 tests (`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`; a few skip where an optional dependency is missing): the discovery and the manifests, the one version parser, the GitHub client against a local server (retries, errors, a malformed catalogue), install and update on real local git repositories (staging, promotion, backup, refusals, a build-test that answers 75, workspace safety), restoring and cleaning backups, the signed-commit policy, the security options, signed packages and their rollback, the evidence chain, the settings and profiles, the window texts in the eight languages and the Qt bridge, and the pictures of the window guide, drawn without a screen. `python -m mypy` and `ruff check .` run in CI.
+The suite has 1034 tests (`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`; a few skip where an optional dependency is missing): the discovery and the manifests, the one version parser, the GitHub client against a local server (retries, errors, a malformed catalogue), install and update on real local git repositories (staging, promotion, backup, refusals, a build-test that answers 75, workspace safety), restoring and cleaning backups, the signed-commit policy, the security options, signed packages and their rollback, the evidence chain, the settings and profiles, the window texts in the eight languages and the Qt bridge, and the pictures of the window guide, drawn without a screen. `python -m mypy` and `ruff check .` run in CI.
 
 ### Operation and tools
 
