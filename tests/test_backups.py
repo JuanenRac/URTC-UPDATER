@@ -147,6 +147,7 @@ def test_clean_workspace_removes_backups_and_orphan_staging(tmp_path: Path):
 
 def test_clean_workspace_dry_run_only_lists(tmp_path: Path):
     folder = _backup(tmp_path, "00000001", 10)
+    (tmp_path / NAME).mkdir()  # installed: with no installed folder the newest kept one is never removed
     staging = tmp_path / f".{NAME}.update-{'a' * 32}"
     staging.mkdir()
     report = clean_workspace(tmp_path, keep=0, dry_run=True)

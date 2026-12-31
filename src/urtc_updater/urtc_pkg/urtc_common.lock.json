@@ -68,7 +68,7 @@
     },
     "self_update.py": {
       "from": "src/urtc_common/self_update.py",
-      "sha256": "6c169ca025e41c0a82d94d50c5c69ac2bc4caa9020e157157fbbedb88befffed"
+      "sha256": "867a9b8152f9e7ed94e7b6f86c1734519c99dc2619f04672275038c06ca0d186"
     },
     "update_controller.py": {
       "from": "src/urtc_common/update_controller.py",

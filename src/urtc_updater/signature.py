@@ -154,7 +154,7 @@ def _allowed_signers(policy: SignaturePolicy) -> Iterator[str | None]:
         yield str(path)
 
 
-def unsigned_reason(repo: Path, revision: str, policy: SignaturePolicy) -> str | None:
+def unsigned_reason(repo: Path, revision: str, policy: SignaturePolicy, command: str = "verify-commit") -> str | None:
     """None when `revision` carries a signature that verifies (and, with `trusted_signers`, was made by one of them), otherwise why it does not (not signed, signed by a key that is not trusted, or git could not check).
     It does not depend on the policy mode: the warning of the default mode and the refusal of the strict one are built from it."""
     if policy.allowed_signers_file and not Path(policy.allowed_signers_file).is_file():
@@ -164,13 +164,13 @@ def unsigned_reason(repo: Path, revision: str, policy: SignaturePolicy) -> str |
             cmd = ["git"]
             if signers_file:
                 cmd += ["-c", f"gpg.ssh.allowedSignersFile={signers_file}"]
-            cmd += ["verify-commit"]
+            cmd += [command]
             if policy.trusted_signers:
                 cmd.append("--raw")
             cmd.append(revision)
             result = subprocess.run(cmd, cwd=repo, capture_output=True, encoding="utf-8", errors="replace", timeout=60)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return f"could not run git verify-commit: {exc}"
+        return f"could not run git {command}: {exc}"
     if result.returncode != 0:
         detail = (result.stderr or result.stdout).strip().splitlines()
         return "candidate commit is not signed by a trusted key" + (f" ({detail[-1]})" if detail else "")
@@ -179,6 +179,28 @@ def unsigned_reason(repo: Path, revision: str, policy: SignaturePolicy) -> str |
         if not signers.intersection(policy.trusted_signers):
             return "candidate commit is not signed by a key listed in trusted_signers" + (f" (signed by {', '.join(sorted(signers))})" if signers else "")
     return None
+
+
+_VERSION_TAG = re.compile(r"v(\d{1,4}(?:\.\d{1,4}){2,3})")
+
+
+def signed_release(repo: Path, tip: str, policy: SignaturePolicy) -> tuple[str, str] | None:
+    """``(commit, version)`` of the highest version tag reachable from ``tip``, when that tag is signed by a trusted key; None otherwise.
+
+    The commits of the main branch are made by GitHub when a pull request is merged and are signed with its key; what the maintainer signs is the tag of each
+    release. Only the highest tag counts (never an older one in its place), and the signed name inside the tag object has to be the name of the tag."""
+    listed = subprocess.run(["git", "tag", "--list", "v*", "--merged", tip], cwd=repo, capture_output=True, encoding="utf-8", errors="replace", check=False)
+    tags = [(tuple(int(part) for part in match[1].split(".")), match[0]) for match in map(_VERSION_TAG.fullmatch, listed.stdout.split()) if match]
+    if listed.returncode != 0 or not tags:
+        return None
+    name = max(tags)[1]
+    body = subprocess.run(["git", "cat-file", "tag", name], cwd=repo, capture_output=True, encoding="utf-8", errors="replace", check=False)
+    if body.returncode != 0 or f"tag {name}" not in body.stdout.split("\n\n", 1)[0].splitlines():
+        return None
+    if unsigned_reason(repo, name, policy, "verify-tag") is not None:
+        return None
+    commit = subprocess.run(["git", "rev-parse", f"{name}^{{commit}}"], cwd=repo, capture_output=True, text=True, check=False)
+    return (commit.stdout.strip(), name[1:]) if commit.returncode == 0 else None
 
 
 def verify_revision(repo: Path, revision: str, policy: SignaturePolicy) -> str | None:

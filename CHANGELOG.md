@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An update keeps your local work:** `dist/`, git settings and hooks are carried to the new copy; a checkout with stashes, unpushed commits or linked working copies is not updated.
+- **Signed releases install with the default settings:** when the newest commit is not signed by a trusted key, the signed tag of the latest release is used.
+- **A build check that says it was skipped is reported as unavailable**, not as failed.
+- **A swap cut between the two renames is undone at the next start**, and cleaning copies never removes the only copy of a project.
+- **A running program is not updated**, and what it wrote while the new copy was checked is carried too.
+
+### Changed
+
 - **The pictures of the window are taken again:** they showed an earlier version of the program; they are drawn by the capture tool of the repository with made-up data.
 
 ## [0.4.0] - Strict version and folder-name checks, self-update edge tests and refreshed shared modules
