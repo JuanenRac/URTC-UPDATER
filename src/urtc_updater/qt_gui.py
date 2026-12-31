@@ -376,9 +376,9 @@ class UpdaterBridge(QObject):
 
     @Property(bool, notify=selectionChanged)
     def canRestore(self) -> bool:
-        """A kept previous installation exists for the selected, installed project."""
+        """A kept previous installation exists for the selected project, installed or missing (a folder lost to a cut can be put back)."""
         selected = self._selected_status()
-        if selected is None or not selected.installed:
+        if selected is None:
             return False
         return bool(list_backups(self._workspace_root, selected.entry.name).get(selected.entry.name))
 
@@ -758,9 +758,6 @@ class UpdaterBridge(QObject):
         selected = self._selected_status()
         if selected is None:
             self._append_activity(self.text("msg_select_project_first"))
-            return
-        if not selected.installed:
-            self._append_activity(self.text("msg_not_installed_yet").format(name=selected.entry.name))
             return
         self._set_busy(True, self._t("log_restore_started", name=selected.entry.name))
         self._append_activity(self._t("log_restore_started", name=selected.entry.name))

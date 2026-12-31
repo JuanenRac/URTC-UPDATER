@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "urtc_common_version": "0.2.8",
+  "urtc_common_version": "0.3.9",
   "catalog": "spec/i18n/catalog/updater.json",
-  "catalog_sha256": "b68acf71076671658c34fadd2a5e01600873925d37d9b102a4c967960a4278d9",
+  "catalog_sha256": "2dd0f01ff9b640b76541ba49ec724f59603d14f4e7b9ca1e3d73ac9d154e23d3",
   "files": {
-    "src/urtc_updater/translations_data.py": "15de9f0f3124b1af7d096bb1c9ee0136082a525f94387891aa468a9c1b9b3734",
+    "src/urtc_updater/translations_data.py": "ff4d640af0d7e009ad8ddc57da7f3cc36659844c96a820ad7d21ee80574df20b",
     "tests/test_i18n_generated.py": "2dbb1740abb41abb5dca047084ac545d4cb403687e599550a73e4e1174c1ce87"
   }
 }

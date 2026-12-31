@@ -34,12 +34,13 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
+from . import preserve
 from .evidence import installed_state, record_attempt
 from .messages import coded
 from .project_manifest import ManifestValidationError, ProjectManifest, parse_manifest
 from .registry import ProjectEntry, github_repo_url
 from .security import BuildRequest, decide_build, effective_confirm_build
-from .signature import current_policy, unsigned_reason, verify_revision
+from .signature import current_policy, signed_release, unsigned_reason, verify_revision
 from .updater_core import PROFILE as _PROFILE
 
 # P01/the durable version of this module's own in-process
@@ -107,10 +108,22 @@ def recover_interrupted_promotions(workspace_root: Path) -> list[str]:
     was pending, OR if hydra-umc-sdk itself isn't installed - see this
     module's own header comment for why that is a real, honest no-op
     rather than an error)."""
-    if not _HAS_DURABLE_JOURNAL:
-        return []
-    journal = PromotionJournal(workspace_root / _JOURNAL_FILENAME)
-    return _recover_promotions(journal)
+    actions: list[str] = []
+    if _HAS_DURABLE_JOURNAL:
+        journal = PromotionJournal(workspace_root / _JOURNAL_FILENAME)
+        actions = _recover_promotions(journal)
+    return actions + preserve.recover_swap(workspace_root)   # the program's own journal: a folder left without its project gets it back
+
+
+def recover_at_start(workspace_root: Path) -> None:
+    """What the program does when it opens: a folder left without its project by a cut gets it back. Silent when another instance is working there."""
+    if not (workspace_root / preserve.JOURNAL_NAME).is_file():
+        return
+    try:
+        with workspace_lock(workspace_root):
+            recover_interrupted_promotions(workspace_root)
+    except (InstallError, OSError):
+        pass
 
 
 # Checked in this order - the first one that exists in the checkout is the
@@ -331,6 +344,11 @@ def _tracked_dirty_paths(path: Path) -> list[str]:
     return paths
 
 
+def _carried_names(path: Path) -> list[str]:
+    """The untracked and ignored entries of a checkout that an update takes along."""
+    return [name.rstrip("/") for name in _real_untracked_paths(path) if not any(part in _NEVER_CARRIED_OVER_DIR_NAMES for part in name.replace("\\", "/").split("/"))]
+
+
 def _carry_over_local_data(old_path: Path, staging_path: Path, *, progress: ProgressCallback | None = None) -> None:
     """Copies every real untracked/ignored file or directory from
     `old_path` into `staging_path` before the candidate is built or
@@ -398,6 +416,25 @@ def _manifest_from_revision(path: Path, revision: str, entry: ProjectEntry) -> P
     return _validated_manifest_text(result.stdout, entry)
 
 
+def _signed_candidate(repo: Path, tip: str, policy) -> tuple[str, str | None]:   # noqa: ANN001 - SignaturePolicy
+    """``(commit to install, why none is acceptable)``. With signatures required, a tip that is not signed by a trusted key gives way to the commit of the
+    newest version tag signed by one (the tag is what the maintainer signs; merges on GitHub are signed by GitHub)."""
+    refused = verify_revision(repo, tip, policy)
+    if not refused:
+        return tip, None
+    release = signed_release(repo, tip, policy)
+    if release is None:
+        return tip, refused
+    commit, version = release
+    shown = subprocess.run(["git", "show", f"{commit}:{_PROFILE.manifest_file}"], cwd=str(repo), check=False, capture_output=True, **_GIT_TEXT)
+    try:
+        if shown.returncode != 0 or parse_manifest(shown.stdout).version != version:
+            return tip, refused
+    except ManifestValidationError:
+        return tip, refused
+    return commit, None
+
+
 def clone_or_pull(
     entry: ProjectEntry,
     workspace_root: Path,
@@ -456,7 +493,10 @@ def clone_or_pull(
             _rmtree_best_effort(staging_path)
             return InstallResult(False, coded("clone_failed", code=result.returncode), _command_output(result))
         policy = current_policy()
-        refused = verify_revision(staging_path, "HEAD", policy)
+        tip = _git_text(staging_path, "rev-parse", "HEAD")
+        chosen, refused = _signed_candidate(staging_path, tip or "HEAD", policy)
+        if not refused and tip and chosen != tip and _run(["git", "reset", "--quiet", "--hard", chosen], cwd=staging_path, capture_output=True).returncode != 0:
+            refused = "the signed release could not be checked out"
         if refused:
             _rmtree_best_effort(staging_path)
             return InstallResult(False, coded("clone_refused_signature", reason=refused))
@@ -519,9 +559,14 @@ def clone_or_pull(
     if not candidate_sha:
         return InstallResult(False, coded("unresolved", path=str(path)))
     policy = current_policy()
-    refused = verify_revision(path, candidate_sha, policy)
+    if policy.required and verify_revision(path, candidate_sha, policy):
+        _run(["git", "fetch", "--quiet", "--tags", "origin"], cwd=path, capture_output=True)   # the signed tags of the releases
+    tip = candidate_sha
+    candidate_sha, refused = _signed_candidate(path, tip, policy)
     if refused:
         return InstallResult(False, coded("remote_refused_signature", reason=refused))
+    if candidate_sha != tip and subprocess.run(["git", "merge-base", "--is-ancestor", candidate_sha, "HEAD"], cwd=str(path), check=False, capture_output=True).returncode == 0:
+        return InstallResult(True, coded("signed_current", path=str(path), commit=candidate_sha[:12]))
     _warn_if_unsigned(progress, path, candidate_sha, policy)
     try:
         _checkpoint(progress, "validation", "cp_check_candidate")
@@ -554,6 +599,14 @@ def clone_or_pull(
     # clone` would otherwise point at `path` itself, not path's real
     # upstream - fetching "origin" there would silently fetch nothing
     # new and validate the WRONG, stale candidate).
+    # What only the folder has (stashes, branches never pushed, linked copies) would not reach the clone that replaces it.
+    try:
+        unsaved = preserve.only_here(path, candidate_sha)
+    except OSError as exc:
+        return InstallResult(False, coded("dirty_check_failed", path=str(path), code=1, detail=str(exc)))
+    if unsaved:
+        return InstallResult(False, coded("unsaved_git", path=str(path), what=", ".join(unsaved)))
+
     staging_path = workspace_root / f".{entry.name}.update-{uuid4().hex}"
     _checkpoint(progress, "source", "cp_clone_for_verify")
     # --no-hardlinks: a plain `git clone --local` hardlinks object files
@@ -600,6 +653,8 @@ def clone_or_pull(
     # before promotion) so a build-test script that reads this project's
     # own real local files during verification sees the same real data
     # the promoted checkout will actually run against.
+    carried_names = _carried_names(path)
+    stamps_before = preserve.stamps(path, carried_names)
     _carry_over_local_data(path, staging_path, progress=progress)
 
     _checkpoint(progress, "validation", "cp_merge_staging")
@@ -651,6 +706,18 @@ def clone_or_pull(
     # live checkout nor a clear indication of which path holds the real
     # one.
     backup_path = workspace_root / f"{entry.name}.backup-{uuid4().hex[:8]}"
+    # A program open in the folder would go on working in the copy set aside; and what was saved while the check ran must reach the new folder.
+    running = preserve.running_from(path)
+    if running:
+        _rmtree_best_effort(staging_path)
+        return InstallResult(False, coded("project_running", path=str(path), names=", ".join(running[:5])), build_result.output)
+    try:
+        preserve.recopy_changed(path, staging_path, stamps_before, preserve.stamps(path, _carried_names(path)))
+        preserve.carry_dist(path, staging_path)
+        preserve.carry_git_settings(path, staging_path)
+    except OSError as exc:
+        _rmtree_best_effort(staging_path)
+        return InstallResult(False, coded("carry_failed", path=str(path), error=str(exc)), build_result.output)
     # P01/a durable journal entry, written to disk BEFORE the
     # first real rename, so recover_interrupted_promotions() can heal
     # this promotion even if the process itself dies right here - the
@@ -662,9 +729,11 @@ def clone_or_pull(
     journal = PromotionJournal(workspace_root / _JOURNAL_FILENAME) if _HAS_DURABLE_JOURNAL else None
     promotion_id = journal.begin(entry.name, path, staging_path, backup_path, health_check_url=health_check_url).promotion_id if journal else ""
     _checkpoint(progress, "validation", "cp_promoting")
+    preserve.begin_swap(workspace_root, path, backup_path, staging_path)
     try:
         path.rename(backup_path)
     except OSError as exc:
+        preserve.end_swap(workspace_root)
         # Something has a file of the installation open (the tool running, a terminal inside the folder, an editor): nothing was changed and the candidate is thrown away.
         _rmtree_best_effort(staging_path)
         return InstallResult(False, coded("set_aside_failed", path=str(path), error=str(exc)), build_result.output)
@@ -683,12 +752,14 @@ def clone_or_pull(
             backup_path.rename(path)
         except OSError:
             return InstallResult(False, coded("promotion_double_failure", path=str(path), backup=str(backup_path), error=str(exc)), build_result.output)
+        preserve.end_swap(workspace_root)
         if journal:
             # The in-process self-heal above already fully resolved this -
             # nothing left for a later recover_interrupted_promotions()
             # call to do.
             journal.complete(promotion_id)
         return InstallResult(False, coded("promotion_restored", error=str(exc), path=str(path), staging=str(staging_path)), build_result.output)
+    preserve.end_swap(workspace_root)
     if journal:
         journal.advance(promotion_id, PromotionPhase.PROMOTED)
     sha_label = candidate_sha[:12]
@@ -790,6 +861,25 @@ def _confirm_build(
     return None
 
 
+_SKIPPED_LINE = re.compile(r"^BUILD_TEST=SKIPPED\b", re.MULTILINE)
+
+
+def _run_shown(cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Runs a command showing its output as it comes (as without capture) and keeping it, so the updater can read what it said."""
+    try:
+        process = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+    except FileNotFoundError as exc:
+        raise InstallError(coded("tool_missing", tool=cmd[0], error=str(exc))) from exc
+    lines = []
+    with process:
+        assert process.stdout is not None
+        for line in process.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            lines.append(line)
+    return subprocess.CompletedProcess(cmd, process.returncode, "".join(lines), "")
+
+
 def _run_build_script_at(path: Path, *, progress: ProgressCallback | None = None) -> InstallResult:
     """The real work behind run_build_script(), taking an explicit path
     instead of deriving one from workspace_root/entry.name - shared with
@@ -806,8 +896,10 @@ def _run_build_script_at(path: Path, *, progress: ProgressCallback | None = None
         cmd = ["bash", str(script)]
 
     _checkpoint(progress, "build", "cp_run_script", script=script.name)
-    result = _run(cmd, cwd=path, capture_output=progress is not None, env=build_environment())
-    if result.returncode == BUILD_TEST_UNAVAILABLE_EXIT:
+    result = _run(cmd, cwd=path, capture_output=progress is not None, env=build_environment()) if progress is not None else _run_shown(cmd, path, build_environment())
+    # The shared build check says "skipped, local builds are off" with a line and exit code 2 (which a .bat turns into 1): that is not a failed validation.
+    skipped = result.returncode != 0 and _SKIPPED_LINE.search(_command_output(result)) is not None
+    if result.returncode == BUILD_TEST_UNAVAILABLE_EXIT or skipped:
         return InstallResult(False, coded("script_unavailable", script=script.name), _command_output(result), unavailable=True)
     if result.returncode != 0:
         return InstallResult(False, coded("script_failed", script=script.name, code=result.returncode), _command_output(result))
@@ -1114,7 +1206,14 @@ def prune_backups(
     folders removed - or, with `dry_run`, the ones that would be."""
     removed: list[Path] = []
     for project, folders in list_backups(workspace_root, name).items():
-        for folder in _distinct_first(folders, workspace_root / project)[max(keep, 0):]:
+        live = workspace_root / project
+        installed = live.exists()
+        ordered = _distinct_first(folders, live)
+        # with no installed folder the newest kept one is all there is: it stays, and the others are compared with it
+        reference = live if installed else ordered[0]
+        for folder in ordered[max(keep, 0 if installed else 1):]:
+            if preserve.holds_something_else(folder, reference):
+                continue   # it has releases, stashes or commits that the installed one lacks: only the person removes it
             if not dry_run:
                 _rmtree_best_effort(folder)
                 if folder.exists():
@@ -1178,9 +1277,11 @@ def _restore_backup_locked(name: str, workspace_root: Path, backup: str | None) 
     set_aside: Path | None = None
     if path.exists():
         set_aside = workspace_root / f"{name}.backup-{uuid4().hex[:8]}"
+        preserve.begin_swap(workspace_root, path, set_aside, chosen)
         try:
             path.rename(set_aside)
         except OSError as exc:
+            preserve.end_swap(workspace_root)
             return InstallResult(False, coded("set_aside_failed", path=str(path), error=str(exc)))
         try:
             os.utime(set_aside, None)
@@ -1194,7 +1295,9 @@ def _restore_backup_locked(name: str, workspace_root: Path, backup: str | None) 
                 set_aside.rename(path)
             except OSError:
                 return InstallResult(False, coded("restore_double_failure", path=str(path), set_aside=str(set_aside), error=str(exc)))
+            preserve.end_swap(workspace_root)
         return InstallResult(False, coded("restore_failed", backup=chosen.name, error=str(exc), path=str(path)))
+    preserve.end_swap(workspace_root)
     message = (
         coded("restored_kept", path=str(path), version=restored.version, backup=chosen.name, set_aside=str(set_aside))
         if set_aside is not None
@@ -1265,7 +1368,11 @@ def preview_update(entry: ProjectEntry, workspace_root: Path) -> UpdatePreview:
         except ManifestValidationError as exc:
             raise InstallError(coded("remote_manifest_invalid", reason=str(exc))) from exc
         policy = current_policy()
-        refusal = verify_revision(path, sha, policy)
+        if policy.required and verify_revision(path, sha, policy):
+            _run(["git", "fetch", "--quiet", "--tags", "origin"], cwd=path, capture_output=True)
+        chosen, refusal = _signed_candidate(path, sha, policy)
+        if chosen != sha:
+            sha, candidate = chosen, _manifest_from_revision(path, chosen, entry)
         signature = refusal if refusal else ("accepted" if policy.required else "not required")
         author = subprocess.run(
             ["git", "log", "-1", "--format=%an <%ae>", sha], cwd=str(path), check=False, capture_output=True, **_GIT_TEXT

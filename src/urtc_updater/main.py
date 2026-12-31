@@ -44,6 +44,7 @@ from .install import (
     clean_workspace,
     install_or_update,
     list_backups,
+    recover_at_start,
     preview_update,
     restore_backup,
 )
@@ -661,6 +662,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     if "--cli" not in sys.argv:
+        recover_at_start(resolve_workspace_root())
         try:
             from .qt_gui import launch_qt_gui
         except ImportError:
@@ -688,6 +690,8 @@ def main() -> int:
     if not getattr(args, "command", None):
         parser.print_help()
         return 0
+    workspace = getattr(args, "workspace", None)
+    recover_at_start(Path(workspace).resolve() if workspace else default_workspace_root())
     return args.func(args)
 
 

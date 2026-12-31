@@ -350,6 +350,7 @@ def test_the_script_is_run_with_that_environment(tmp_path: Path, monkeypatch):
         return Done()
 
     monkeypatch.setattr(install, "_run", fake_run)
+    monkeypatch.setattr(install, "_run_shown", lambda cmd, cwd, env: fake_run(cmd, cwd, env=env))   # without a window the output is shown as it comes
     monkeypatch.delenv(install.BUILD_PYTHON_VARIABLE, raising=False)
     assert install._run_build_script_at(project).ok
     assert captured["env"][install.BUILD_PYTHON_VARIABLE] == sys.executable
