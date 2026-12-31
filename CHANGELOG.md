@@ -4,7 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.4.1] - Local work kept on update and signed releases installed
+
 ### Fixed
+
+- **The README explains how signed releases and local work are treated on an update**, in the eight languages, and states the current number of tests (1034).
 
 - **An update keeps your local work:** `dist/`, git settings and hooks are carried to the new copy; a checkout with stashes, unpushed commits or linked working copies is not updated.
 - **Signed releases install with the default settings:** when the newest commit is not signed by a trusted key, the signed tag of the latest release is used.

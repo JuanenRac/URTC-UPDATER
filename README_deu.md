@@ -48,9 +48,9 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.4.0` |
+| Version | `0.4.1` |
 | Reifegrad | Etabliert |
-| Tests | 1022 (`python -m pytest`) |
+| Tests | 1034 (`python -m pytest`) |
 | Technik | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
 | Ziel | Der PC der Person, die es benutzt |
 | Auf echter Hardware | Nicht zutreffend: nichts hiervon läuft auf Hardware |
@@ -297,6 +297,8 @@ Der Rest der Richtlinie folgt, in den Worten des Programms.
 
 **Sicherheitsoptionen (beide standardmäßig an; änderbar über die Schaltfläche Sicherheit im Fenster, den Befehl `security`, die Einstellungsdatei, die Umgebung und die Kommandozeile):** Neben dem Verlangen signierter Commits kann der Updater *vor der Build-Prüfung* eines Kandidaten nachfragen (`"confirm_before_build": true`, der Standard; `URTC_UPDATER_CONFIRM_BUILD=1`, `--confirm-build`). Er lädt und validiert den Kandidaten, zeigt Projekt, Commit, Autor, Signatur und die geänderten Build- oder Werkzeugskripte und führt nichts aus, bis Sie antworten; gibt es weder Fenster noch Terminal zum Fragen, bricht er sicher ab: Er führt nichts aus, installiert nichts und sagt, wie zu antworten ist. Unbeaufsichtigte Läufe antworten ausdrücklich mit Ja über `--yes`, `URTC_UPDATER_ASSUME_YES=1` oder die Einstellung „assume_yes_without_asking“: true (standardmäßig aus). Mit `"signature_policy": "warn"` und `"confirm_before_build": false` kehrt man zum bisherigen Verhalten zurück. `--require-signed` / `--no-require-signed` und `--confirm-build` / `--no-confirm-build` gelten für einen Lauf, und ein Lauf, der einen in den gespeicherten Einstellungen aktiven Schutz ausschaltet, sagt das; das Fenster und `urtc-updater --cli security --require-signed off` fragen nach, bevor eine niedrigere Stufe gespeichert wird. Eine Einstellungsdatei, die existiert, aber nicht gelesen werden kann, zählt als „Signaturen verlangt“, bis sie repariert oder entfernt wird. Der Build-Prüfung wird außerdem `URTC_PYTHON` mitgegeben, der Interpreter, der den Updater ausführt, damit ein Projekt mit diesem Python testet und nicht mit dem, das das System zuerst findet.
 
+Signierte Releases und Ihre lokale Arbeit: Ist der neueste Commit nicht mit einem vertrauenswürdigen Schlüssel signiert, genügt das signierte Tag des letzten Releases, und dieses Release wird installiert. Ein Update übernimmt dist/, Ihre Git-Einstellungen und Hooks sowie alles, was sich geändert hat, während die neue Kopie geprüft wurde; es wird abgelehnt, wenn der Checkout Stashes, nie gepushte Commits oder verknüpfte Arbeitskopien enthält oder solange ein Programm daraus läuft. Ein mittendrin abgebrochener Austausch wird beim nächsten Start rückgängig gemacht, und das Aufräumen von Kopien entfernt nie die einzige Kopie eines Projekts.
+
 ## 🔌 Schnittstellen
 
 Das Programm öffnet das Qt-Quick-Fenster, wenn es ohne Argumente gestartet wird, und hat mit `--cli` eine vollständige Befehlszeile (ohne Bildschirm und ohne PySide6): `status [--offline]`, `install PROJEKT`, `update PROJEKT [--preview]`, `restore-backup PROJEKT [--list]`, `clean-backups [--keep N] [--dry-run]`, `check [--notify] [--quiet]` (Exit-Code 10, wenn etwas aktualisiert werden kann), `package list|check|install|rollback`, `evidence [--export FILE]` und `security`. Jeder Befehl, jede Option und jeder Exit-Code mit echter Ausgabe steht in [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md); das Fenster ist in [docs/QML_DESKTOP_GUI.md](docs/QML_DESKTOP_GUI.md) beschrieben. Was die Wartungs- und Arbeitsplatzbefehle tun:
@@ -343,7 +345,7 @@ Welche Versionen der URTC-Programme zusammenarbeiten und welche Protokollversion
 
 ## 🧪 Tests
 
-Die Suite hat 1022 Tests (`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`; einige werden übersprungen, wenn eine optionale Abhängigkeit fehlt): die Erkennung und die Manifeste, der eine Versionsparser, der GitHub-Client gegen einen lokalen Server (Wiederholungen, Fehler, ein fehlerhafter Katalog), Installation und Aktualisierung auf echten lokalen Git-Repositories (Vorbereitung, Übernahme, Sicherung, Ablehnungen, ein Build-Test, der 75 meldet, Sicherheit des Arbeitsbereichs), Wiederherstellen und Aufräumen von Sicherungen, die Richtlinie für signierte Commits, die Sicherheitsoptionen, signierte Pakete und ihr Zurückrollen, die Nachweiskette, Einstellungen und Profile, die Fenstertexte in den acht Sprachen und die Qt-Brücke sowie die Bilder der Fensteranleitung, ohne Bildschirm gezeichnet. `python -m mypy` und `ruff check .` laufen in der CI.
+Die Suite hat 1034 Tests (`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`; einige werden übersprungen, wenn eine optionale Abhängigkeit fehlt): die Erkennung und die Manifeste, der eine Versionsparser, der GitHub-Client gegen einen lokalen Server (Wiederholungen, Fehler, ein fehlerhafter Katalog), Installation und Aktualisierung auf echten lokalen Git-Repositories (Vorbereitung, Übernahme, Sicherung, Ablehnungen, ein Build-Test, der 75 meldet, Sicherheit des Arbeitsbereichs), Wiederherstellen und Aufräumen von Sicherungen, die Richtlinie für signierte Commits, die Sicherheitsoptionen, signierte Pakete und ihr Zurückrollen, die Nachweiskette, Einstellungen und Profile, die Fenstertexte in den acht Sprachen und die Qt-Brücke sowie die Bilder der Fensteranleitung, ohne Bildschirm gezeichnet. `python -m mypy` und `ruff check .` laufen in der CI.
 
 ### Betrieb und Werkzeuge
 
