@@ -65,9 +65,11 @@ installed or could not be checked.
 The action buttons follow that same state model instead of merely checking
 whether a row is selected: a missing checkout enables only **Install**; a
 locally current/ahead checkout enables neither action; and **Update** is
-enabled only when GitHub exposes a strictly higher valid version. This prevents
-an ambiguous reinstall or a no-op update from being presented as an available
-operation.
+enabled only when GitHub exposes a strictly higher valid version, or new commits
+at the same version. This prevents an ambiguous reinstall or a no-op update from
+being presented as an available operation. A project whose commits could not be
+compared is not shown as current, and a folder whose manifest is damaged is
+listed with the reason.
 
 ## Operator-confirmed batch actions
 
@@ -85,6 +87,8 @@ time through the same clone/fetch, manifest validation, anti-rollback and
 non-versioning `build-test` logic as a single action. A failure is recorded in
 the in-window evidence and later independent projects continue, providing a
 complete operator report without falsely declaring the whole batch successful.
+A batch works in the folder it was approved for, does `URTC-COMMON` first and can
+be stopped, like a single action, with the **Cancel** button.
 The checkpoint heading identifies the current project and its position in the
 approved batch.
 
@@ -150,7 +154,5 @@ With the GUI extra installed, Qt's own linter is available:
 pyside6-qmllint src/urtc_updater/qml/Main.qml
 ```
 
-The regular CI intentionally does not install the large desktop runtime just to
-validate the command-line updater. Source compilation and the existing test
-suite still run in CI; local GUI work additionally uses the QML linter and a
-headless Qt smoke load.
+CI installs the desktop runtime and runs the window tests offscreen, without a
+display; local GUI work can additionally use the QML linter.

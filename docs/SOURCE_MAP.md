@@ -11,6 +11,10 @@ URTC-UPDATER/
 │   ├── detect.py          # Scans a workspace root for what's installed
 │   ├── github_client.py   # Concurrent raw-content fetch + real retry/backoff for transient network errors
 │   ├── install.py         # git clone/pull + delegate to the project's own build script
+│   ├── preserve.py         # What an update carries from the installed copy to the new one
+│   ├── links.py            # Symbolic links and junctions stay links when a folder is carried over
+│   ├── process.py          # Runs git and the build check with a time limit, and stops them when cancelled
+│   ├── local_texts.py      # The texts of this program that are not in the shared catalogue (8 languages)
 │   ├── signature.py       # Optional signed-commits policy (git verify-commit before building)
 │   ├── security.py        # The two protections of an install (signed commits, ask before the build check) and how to change them
 │   ├── package.py         # Install a program from the signed package of its release (list, check, install, rollback)

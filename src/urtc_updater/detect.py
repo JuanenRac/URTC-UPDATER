@@ -42,6 +42,8 @@ class LocalStatus:
     #: found/didn't match `entry.pattern` - callers show "unknown" for that,
     #: never a crash.
     version: Version | None
+    #: Why the manifest of an installed folder cannot be read; None when it can.
+    problem: str | None = None
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,8 @@ class LocalDiscovery:
 
     projects: tuple[LocalStatus, ...]
     errors: tuple[str, ...]
+    #: The folders with a manifest that cannot be read: installed, but not a project anything can be built from until it is repaired.
+    broken: tuple[LocalStatus, ...] = ()
 
 
 def discover_workspace(workspace_root: Path) -> LocalDiscovery:
@@ -60,6 +64,7 @@ def discover_workspace(workspace_root: Path) -> LocalDiscovery:
     """
     projects: list[LocalStatus] = []
     errors: list[str] = []
+    broken: list[LocalStatus] = []
     if not workspace_root.is_dir():
         return LocalDiscovery(projects=(), errors=(f"workspace does not exist: {workspace_root}",))
 
@@ -73,6 +78,8 @@ def discover_workspace(workspace_root: Path) -> LocalDiscovery:
             manifest = parse_manifest(manifest_path.read_text(encoding="utf-8"), expected_name=project_path.name)
         except (OSError, UnicodeDecodeError, ManifestValidationError) as exc:
             errors.append(f"{project_path.name}: invalid manifest: {exc}")
+            stub = ProjectEntry(project_path.name, "?", "", "")
+            broken.append(LocalStatus(entry=stub, path=project_path, installed=True, version=None, problem=str(exc)))
             continue
         entry = entry_from_manifest(manifest)
         projects.append(
@@ -84,7 +91,7 @@ def discover_workspace(workspace_root: Path) -> LocalDiscovery:
             )
         )
 
-    return LocalDiscovery(projects=tuple(projects), errors=tuple(errors))
+    return LocalDiscovery(projects=tuple(projects), errors=tuple(errors), broken=tuple(broken))
 
 
 def scan_workspace(workspace_root: Path) -> list[LocalStatus]:

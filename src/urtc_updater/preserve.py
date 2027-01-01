@@ -15,6 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import links
+
 #: The folder that holds the signed release packages of these projects: never a build artifact that may be thrown away.
 KEPT_DIR = "dist"
 JOURNAL_NAME = "urtc_updater_swap.json"
@@ -64,9 +66,15 @@ def carry_git_settings(old: Path, new: Path) -> None:
 def carry_dist(old: Path, new: Path) -> None:
     """Every file of ``dist`` that the new checkout does not have."""
     source = old / KEPT_DIR
+    if links.is_link(source):
+        if not os.path.lexists(new / KEPT_DIR):
+            links.make_again(source, new / KEPT_DIR)
+        elif not links.is_link(new / KEPT_DIR):
+            raise OSError(f"{KEPT_DIR} is a link and the new version has its own folder with that name")
+        return
     if not source.is_dir():
         return
-    for folder, _dirs, files in os.walk(source):
+    for folder, _dirs, files in links.walk_without_links(source):
         for name in files:
             item = Path(folder) / name
             target = new / item.relative_to(old)
@@ -78,8 +86,8 @@ def carry_dist(old: Path, new: Path) -> None:
 def holds_something_else(kept: Path, live: Path) -> bool:
     """True when a kept previous installation has something the installed folder does not: it is then never removed by the program."""
     source = kept / KEPT_DIR
-    if source.is_dir():
-        for folder, _dirs, files in os.walk(source):
+    if source.is_dir() and not links.is_link(source):
+        for folder, _dirs, files in links.walk_without_links(source):
             for name in files:
                 if not (live / (Path(folder) / name).relative_to(kept)).exists():
                     return True
@@ -104,7 +112,9 @@ def stamps(root: Path, names: list[str]) -> dict[str, tuple[int, int]]:
     found: dict[str, tuple[int, int]] = {}
     for name in names:
         item = root / name
-        files = (Path(folder) / f for folder, _dirs, all_files in os.walk(item) for f in all_files) if item.is_dir() else iter([item])
+        if links.linked_part(root, name) is not None:
+            continue   # what is behind a link is not copied, so nothing of it has to be copied again
+        files = (Path(folder) / f for folder, _dirs, all_files in links.walk_without_links(item) for f in all_files) if item.is_dir() else iter([item])
         for file in files:
             try:
                 state = file.stat()

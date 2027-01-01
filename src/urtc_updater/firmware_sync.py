@@ -252,7 +252,9 @@ def cmd_sync(args: argparse.Namespace, ask: Callable[[str], str] | None = None) 
 
     option = getattr(args, "option", None)
     if option:
-        settings.save_settings(**{SETTING: option == "on"})
+        if not settings.save_settings(**{SETTING: option == "on"}):
+            print(f"NOT saved: the settings file {settings.SETTINGS_PATH} cannot be written (or cannot be read).", file=sys.stderr)
+            return 1
         print(f"The offer to bring the firmware to the Flasher after an update of {SOURCE_REPO} is now {option.upper()} (it is always a question; off is the default).")
         return 0
     workspace = Path(args.workspace).resolve() if getattr(args, "workspace", None) else default_workspace_root()

@@ -73,7 +73,7 @@ def settings_state() -> str:
     return "ok" if isinstance(data, dict) else "corrupt"
 
 
-def _write_atomically(data: dict[str, Any]) -> None:
+def _write_atomically(data: dict[str, Any]) -> bool:
     # Written to a sibling file and swapped in, so a cut during the write
     # can never leave the saved preferences truncated.
     temporary = SETTINGS_PATH.with_name(SETTINGS_PATH.name + ".tmp")
@@ -85,32 +85,35 @@ def _write_atomically(data: dict[str, Any]) -> None:
             temporary.unlink()
         except OSError:
             pass
+        return False
+    return True
 
 
-def save_settings(**updates: Any) -> None:
+def save_settings(**updates: Any) -> bool:
     """Merges `updates` into whatever is already saved and writes the
     real, combined result back - best-effort, matching `i18n.py`'s own
     non-fatal-on-failure convention (a read-only home directory or a
     permissions issue must never crash the GUI over a saved preference).
+    Returns whether it was saved, so that whoever says "saved" can tell.
 
     A settings file that cannot be read is left alone: merging into the empty
     dictionary it reads as would erase the security options it may hold.
     """
     if settings_state() == "corrupt":
-        return
+        return False
     current = load_settings()
     current.update(updates)
-    _write_atomically(current)
+    return _write_atomically(current)
 
 
-def replace_settings(data: dict[str, Any]) -> None:
+def replace_settings(data: dict[str, Any]) -> bool:
     """Writes `data` as the whole settings file. An unreadable file that was there is first kept next to it as `.corrupt`, so nothing a person wrote is lost."""
     if settings_state() == "corrupt":
         try:
             os.replace(SETTINGS_PATH, SETTINGS_PATH.with_name(SETTINGS_PATH.name + ".corrupt"))
         except OSError:
             pass
-    _write_atomically(data)
+    return _write_atomically(data)
 
 
 def get_saved_workspace_root() -> Path | None:
@@ -126,8 +129,8 @@ def get_saved_workspace_root() -> Path | None:
     return path if path.is_dir() else None
 
 
-def save_workspace_root(path: Path) -> None:
-    save_settings(workspace_root=str(path))
+def save_workspace_root(path: Path) -> bool:
+    return save_settings(workspace_root=str(path))
 
 
 def get_saved_lang() -> str | None:
@@ -148,8 +151,8 @@ def get_saved_lang() -> str | None:
     return legacy_lang if isinstance(legacy_lang, str) and legacy_lang else None
 
 
-def save_lang(lang: str) -> None:
-    save_settings(lang=lang)
+def save_lang(lang: str) -> bool:
+    return save_settings(lang=lang)
 
 
 def saved_min_common_check() -> bool:
@@ -157,8 +160,8 @@ def saved_min_common_check() -> bool:
     return _parse_mode(load_settings().get("min_common_check")) != "off"
 
 
-def save_min_common_check(on: bool) -> None:
-    save_settings(min_common_check="warn" if on else "off")
+def save_min_common_check(on: bool) -> bool:
+    return save_settings(min_common_check="warn" if on else "off")
 
 
 def min_common_mode() -> str:

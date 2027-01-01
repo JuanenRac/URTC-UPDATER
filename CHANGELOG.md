@@ -4,6 +4,24 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Time limits and a Cancel button.** A git command is stopped after 900 seconds and a build check after 3600 (`git_timeout_seconds`, `build_timeout_seconds`, or `URTC_UPDATER_GIT_TIMEOUT` and `URTC_UPDATER_BUILD_TIMEOUT`), together with the programs it started. The window can cancel the operation in progress, and git is never left waiting for a password.
+
+### Fixed
+
+- **A first installation that is declined or does not pass its check is not left installed.**
+- **`check` no longer says "up to date" about what it could not check:** it names the projects and exits with code 11. The window and `status` show "same version, commits not checked".
+- **A folder whose manifest is damaged is listed** as installed with its manifest unreadable, with the reason, instead of disappearing.
+- **"Saved" is said only when the settings were written** (security options, language, the firmware option): otherwise an error, and a non-zero exit code on the command line.
+- **The window offers the firmware after updating URTC**, also when it was part of a batch; the release notes follow the selected project; a batch keeps the folder it was approved for and does the shared contracts first.
+- **The fallback window can install:** it asks before the build check, shows the errors from GitHub and the new commits.
+- **Opening the window from the source folder no longer clears the pending first start** of a newly installed package.
+- **Accepting an update or an installation no longer depends on the version of the shared repository next to it.**
+- **An update never writes over an ignored local file** that the new version brings as its own: it is refused and the file is named.
+- **A folder replaced by a symbolic link or a junction is still a link after an update.**
+- **The documentation and the help describe the factory values as they are:** both protections are on.
+
 ## [0.4.1] - Local work kept on update and signed releases installed
 
 ### Fixed

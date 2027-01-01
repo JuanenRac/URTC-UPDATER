@@ -24,13 +24,14 @@ positional arguments:
     install             Clone and build ONE project that isn't installed yet.
     update              Pull and rebuild ONE project that's already installed.
     check               Notify only: list what could be updated and change
-                        nothing (exit code 10 when something can).
+                        nothing (exit code 10 when something can, 11 when
+                        something could not be checked).
     clean-backups       Remove kept previous installations (and leftover
                         staging folders) beyond the newest N per project.
     restore-backup      Put the newest kept previous installation of ONE
                         project back in place (the current one is kept too).
     security            Show or change the security options: require signed
-                        commits, ask before the build check (both off by
+                        commits, ask before the build check (both on by
                         default; turning one off asks first).
     evidence            Verify the hash chain of the evidence log, optionally
                         exporting it as one JSON file.
@@ -248,6 +249,8 @@ the current policy, and which build or tool files (`build-test.*`, `build*.sh`,
 `build*.bat`, `tools/`, `scripts/`) it changes — then stops without modifying
 the checkout.
 
+An update is also refused when the new version brings a file where you have an ignored one of your own (the message names it), and a folder you replaced with a symbolic link or a junction is still a link afterwards. A first installation that is declined or does not pass its build check is not left installed.
+
 After a successful update the newest 2 previous installations of that project
 are kept (the `backups_to_keep` setting changes the number) and older ones are
 removed.
@@ -276,6 +279,8 @@ or new commits at the same version, and **changes nothing**. It exits with
 can notify a person while the rule that nothing is updated without approval
 stays intact. `--notify` also shows a desktop notification (`notify-send` on
 Linux, `osascript` on macOS, a PowerShell balloon on Windows).
+
+It never says "up to date" about something it did not check: when GitHub does not answer for a project, its commits cannot be compared or its manifest is unreadable, and nothing else is pending, the projects are listed under `Could not be checked:` and the exit code is `11`.
 
 ### `clean-backups [--workspace PATH] [--keep N] [--dry-run]`
 
@@ -502,11 +507,17 @@ never "no restriction".
 not a failure), or `1` for an undefined profile. `install`/`update` exit `1` on
 any real failure (unknown project, failed clone/pull, failed build script) and
 `0` on success; `update --preview` exits `0` when it could describe the
-candidate. `check` exits `0` when nothing can be updated and `10` when
-something can. `clean-backups` exits `1` when another instance holds the
+candidate. `check` exits `0` when nothing can be updated, `10` when
+something can and `11` when something could not be checked and nothing else is
+pending. `security` and `firmware sync --option` exit `1` when the settings file
+cannot be written. `clean-backups` exits `1` when another instance holds the
 workspace; `restore-backup` exits `1` when it could not restore; `evidence`
 exits `1` when the chain is broken; `package check` exits `10` when a newer
 package exists and `package` exits `1` when a check fails.
+
+## Time limits and cancelling
+
+A git command is stopped after 900 seconds and a build check after 3600, together with the programs it started, and the action fails saying so. Change the limits with `git_timeout_seconds` and `build_timeout_seconds` in the settings file, or `URTC_UPDATER_GIT_TIMEOUT` and `URTC_UPDATER_BUILD_TIMEOUT`. git is run with `GIT_TERMINAL_PROMPT=0`, so it fails instead of waiting for a password. The window has a Cancel button that stops the operation in progress.
 
 ## Network resilience
 

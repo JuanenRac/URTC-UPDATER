@@ -266,8 +266,8 @@ def test_a_new_install_asks_before_its_build_check(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(install, "_run_build_script_at", lambda *a, **k: ran.append(a) or install.InstallResult(True, "built"))
     with security.confirmer(lambda request: False):
         results = install_or_update(entry(), remote.workspace)
-    assert results[0].ok and not results[-1].ok and "was not confirmed" in results[-1].message
-    assert ran == []
+    assert not results[-1].ok and "was not confirmed" in results[-1].message
+    assert ran == [] and not remote.checkout.exists()   # nothing shows as installed
 
 
 def test_the_question_of_a_first_installation_lists_the_build_files_that_will_run(tmp_path: Path, monkeypatch):

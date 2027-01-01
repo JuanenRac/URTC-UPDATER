@@ -24,7 +24,11 @@ from __future__ import annotations
 import locale
 
 from . import settings
-from .translations_data import TRANSLATIONS
+from .local_texts import LOCAL
+from .translations_data import TRANSLATIONS as _CATALOG
+
+#: The catalog texts plus the ones that live in this repository (local_texts.py).
+TRANSLATIONS: dict[str, dict[str, str]] = {code: {**table, **LOCAL[code]} for code, table in _CATALOG.items()}
 
 #: (code, native display name with flag) - same order shown in the
 #: language combobox, same codes the dashboard and every README already
@@ -75,11 +79,11 @@ def resolve_initial_lang() -> str:
     return "en"
 
 
-def save_lang_preference(lang: str) -> None:
+def save_lang_preference(lang: str) -> bool:
     """Best-effort persistence into the shared settings file - see
     `settings.save_lang()`'s own docstring for the non-fatal-on-failure
     guarantee this keeps."""
-    settings.save_lang(lang)
+    return settings.save_lang(lang)
 
 
 # =============================================================================
