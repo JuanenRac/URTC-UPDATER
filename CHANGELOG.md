@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- - The shared code and texts copied from URTC-COMMON are up to date with its latest changes.
+
 ### Added
 
 - **Time limits and a Cancel button.** A git command is stopped after 900 seconds and a build check after 3600 (`git_timeout_seconds`, `build_timeout_seconds`, or `URTC_UPDATER_GIT_TIMEOUT` and `URTC_UPDATER_BUILD_TIMEOUT`), together with the programs it started. The window can cancel the operation in progress, and git is never left waiting for a password.
