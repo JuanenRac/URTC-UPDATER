@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import stat
+import sys
 from pathlib import Path
 
 _JUNCTION_TAG = 0xA0000003
@@ -38,7 +39,7 @@ def make_again(source: Path, destination: Path) -> None:
     """A new link at ``destination`` with the same target as ``source``. Raises OSError when the system cannot make it."""
     target = os.readlink(source)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    if os.name == "nt" and getattr(os.lstat(source), "st_reparse_tag", 0) == _JUNCTION_TAG:
+    if sys.platform == "win32" and os.lstat(source).st_reparse_tag == _JUNCTION_TAG:
         import _winapi
 
         _winapi.CreateJunction(target.removeprefix("\\\\?\\"), str(destination))
