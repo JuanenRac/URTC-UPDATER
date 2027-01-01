@@ -48,7 +48,8 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from . import __version__, i18n, settings
+from . import __version__, i18n, security, settings
+from .commits import NEW_COMMITS, UNKNOWN, commit_states
 from .detect import LocalStatus, discover_workspace
 from .github_client import RemoteStatus, discover_remote_projects, fetch_all
 from .install import install_or_update
@@ -74,12 +75,14 @@ def _default_deploy_filter() -> str:
     return "all"
 
 
-def _state_key(local: LocalStatus, remote: RemoteStatus | None) -> str:
+def _state_key(local: LocalStatus, remote: RemoteStatus | None, commit: str | None = None) -> str:
     """Returns an i18n.py translation KEY (not human text) - the real
     state text itself is resolved at render time via i18n.t(lang, key),
     so switching languages later doesn't need this logic to run again."""
     if not local.installed:
         return "state_not_installed"
+    if local.problem:
+        return "state_manifest_unreadable"
     if local.version is None:
         return "state_unknown_local"
     if remote is None:
@@ -90,6 +93,10 @@ def _state_key(local: LocalStatus, remote: RemoteStatus | None) -> str:
         return "state_outdated"
     if remote.version < local.version:
         return "state_ahead"
+    if commit == NEW_COMMITS:
+        return "state_new_commits"
+    if commit == UNKNOWN:
+        return "state_commits_unchecked"
     return "state_up_to_date"
 
 
@@ -99,6 +106,7 @@ class UpdaterGUI:
         self.workspace_root = workspace_root
         self.locals_: list[LocalStatus] = []
         self.remotes: dict[str, RemoteStatus] = {}
+        self.commits: dict[str, str] = {}
         self._work_queue: "queue.Queue[tuple[str, object]]" = queue.Queue()
         self._busy = False
         self.lang = i18n.resolve_initial_lang()
@@ -111,11 +119,29 @@ class UpdaterGUI:
         self._build_menu()
         self._build_widgets()
         self._apply_language(self.lang, rerender=False)  # widgets exist now, no data to render yet
+        security.set_confirmer(self._ask_build)
         self.root.after(100, self._poll_queue)
-        self._refresh(offline=True)  # instant local-only pass on startup, GitHub check follows automatically
+        self._refresh(offline=True)  # instant local-only pass on startup; GitHub is asked when Refresh is pressed
 
     def t(self, key: str, **kwargs: object) -> str:
         return i18n.t(self.lang, key, **kwargs)
+
+    # -- The question before the build check of a candidate (security.py) --
+    def _ask_build(self, request: security.BuildRequest) -> bool:
+        """Called from the worker thread: the question is put by the window's own thread and waited for. No answer in ten minutes is a no."""
+        answered = threading.Event()
+        answer: list[bool] = []
+        self._work_queue.put(("confirm", (request, answered, answer)))
+        answered.wait(600)
+        return bool(answer and answer[0])
+
+    def _put_build_question(self, request: security.BuildRequest) -> bool:
+        scripts = ", ".join(request.changed_scripts) if request.changed_scripts else self.t("build_confirm_none")
+        details = "build_confirm_details_first" if request.first_install else "build_confirm_details"
+        return bool(messagebox.askyesno(
+            self.t("build_confirm_title", project=request.project),
+            self.t(details, commit=request.commit, author=request.author or "?", signature=request.signature, scripts=scripts),
+        ))
 
     # -- Visual system ----------------------------------------------------
     # The application deliberately stays on Tkinter/ttk (stdlib only), but
@@ -432,8 +458,10 @@ class UpdaterGUI:
         if lang is None or lang == self.lang:
             return
         self.lang = lang
-        i18n.save_lang_preference(lang)
+        saved = i18n.save_lang_preference(lang)
         self._apply_language(lang)
+        if not saved:
+            self._append_log(self.t("settings_not_saved", path=settings.SETTINGS_PATH))
 
     def _apply_language(self, lang: str, *, rerender: bool = True) -> None:
         """Re-labels every real widget for real, in place - not a
@@ -511,7 +539,8 @@ class UpdaterGUI:
         # Real user request: remember this choice - see settings.py's own
         # module docstring; the Qt Quick GUI's setWorkspaceUrl() does the
         # same for the same reason.
-        settings.save_workspace_root(self.workspace_root)
+        if not settings.save_workspace_root(self.workspace_root):
+            self._append_log(self.t("settings_not_saved", path=settings.SETTINGS_PATH))
         self.workspace_lbl.config(text=str(self.workspace_root))
         self._append_log(self.t("log_workspace_changed", path=self.workspace_root))
         self._refresh(offline=self.offline_var.get())
@@ -534,7 +563,7 @@ class UpdaterGUI:
         installed = sum(1 for status in self.locals_ if status.installed)
         outdated = sum(
             1 for status in self.locals_
-            if _state_key(status, self.remotes.get(status.entry.name)) == "state_outdated"
+            if _state_key(status, self.remotes.get(status.entry.name), self.commits.get(status.entry.name)) in ("state_outdated", "state_new_commits")
         )
         self.metric_detected[0].config(text=str(len(self.locals_)))
         self.metric_installed[0].config(text=str(installed))
@@ -563,8 +592,9 @@ class UpdaterGUI:
         self._set_busy(True, self.t("status_scanning"))
         self._append_log(self.t("log_local_scan"))
         local_discovery = discover_workspace(self.workspace_root)
-        self.locals_ = list(local_discovery.projects)
+        self.locals_ = list(local_discovery.projects + local_discovery.broken)
         self.remotes = {}
+        self.commits = {}
         self._refresh_deploy_filter()
         self._update_summary()
         self._render_rows()
@@ -584,7 +614,8 @@ class UpdaterGUI:
                 errors = discovery.errors
             except RuntimeError as exc:
                 remotes = fetch_all([status.entry for status in self.locals_])
-                errors = (f"Remote discovery unavailable: {exc}",)
+                detail = exc.args[0] if exc.args and isinstance(exc.args[0], str) else str(exc)
+                errors = (self.t("inst_remote_unavailable", error=localize(self.lang, detail)),)
             local_by_name = {status.entry.name: status for status in self.locals_}
             entries = {name: status.entry for name, status in local_by_name.items()}
             entries.update({name: status.entry for name, status in remotes.items()})
@@ -596,7 +627,13 @@ class UpdaterGUI:
                 for name, entry in entries.items()
             ]
             combined.sort(key=lambda status: (status.entry.family.casefold(), 0 if status.entry.parent is None else 1, status.entry.name.casefold()))
-            self._work_queue.put(("remotes", (combined, remotes, errors)))
+            same_version = {
+                item.entry.name: item.path for item in combined
+                if item.installed and item.version is not None
+                and (remote := remotes.get(item.entry.name)) is not None and remote.version is not None
+                and not item.version < remote.version and not remote.version < item.version
+            }
+            self._work_queue.put(("remotes", (combined, remotes, errors, commit_states(same_version))))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -646,7 +683,7 @@ class UpdaterGUI:
             remote = self.remotes.get(entry.name)
             local_v = str(ls.version) if ls.version else ("-" if not ls.installed else "?")
             github_v = str(remote.version) if remote and remote.version else "-"
-            state_key = _state_key(ls, remote)
+            state_key = _state_key(ls, remote, self.commits.get(entry.name))
             state = self.t(state_key)
 
             maturity_tag = f"maturity_{entry.maturity}" if entry.maturity in ("production", "established", "scaffolding") else ""
@@ -707,7 +744,8 @@ class UpdaterGUI:
             return
         parent_suffix = f" · {self.t('note_child_of', parent=entry.parent)}" if entry.parent else ""
         tech_suffix = f" · {self.t('note_tech', tech=', '.join(entry.tech))}" if entry.tech else ""
-        notes = entry.notes or self.t("notes_empty")
+        problem = next((ls.problem for ls in self.locals_ if ls.entry.name == entry.name), None)
+        notes = self.t("note_manifest_problem", reason=problem) if problem else entry.notes or self.t("notes_empty")
         build = entry.note or self.t("build_empty")
         self.note_var.set(f"[{entry.family}{parent_suffix}] {notes}{tech_suffix}\n{self.t('note_build', build=build)}")
         self.selected_project_lbl.config(text=entry.name)
@@ -781,16 +819,24 @@ class UpdaterGUI:
                 kind, payload = self._work_queue.get_nowait()
                 if kind == "progress":
                     self.status_var.set(str(payload))
+                elif kind == "confirm":
+                    request, answered, answer = payload  # type: ignore[misc]
+                    try:
+                        answer.append(self._put_build_question(request))
+                    finally:
+                        answered.set()
                 elif kind == "remotes":
-                    locals_, remotes, errors = payload  # type: ignore[misc]
+                    locals_, remotes, errors, states = payload  # type: ignore[misc]
                     self.locals_ = locals_
                     self.remotes = remotes
-                    if errors:
-                        self.status_var.set("; ".join(str(error) for error in errors[:2]))
+                    self.commits = states
                     self._refresh_deploy_filter()
                     self._update_summary()
                     self._render_rows()
-                    self._set_busy(False, self.t("status_ready"))
+                    problems = "; ".join(localize(self.lang, error) for error in errors[:2])
+                    self._set_busy(False, problems or self.t("status_ready"))
+                    if problems:
+                        self._append_log(problems)
                     self._append_log(self.t("log_github_ready", projects=len(self.locals_)))
                 elif kind == "install_done":
                     name, results = payload  # type: ignore[misc]

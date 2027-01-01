@@ -277,6 +277,8 @@ The rest of the policy follows, in the words of the program.
 
 Signed releases and your local work: when the newest commit is not signed by a trusted key, the signed tag of the latest release is enough and that release is installed. An update carries dist/, your git settings and hooks and what changed while the new copy was checked; it is refused when the checkout has stashes, commits never pushed or linked working copies, or while a program is running from it. A swap cut in the middle is undone at the next start, and cleaning copies never removes the only one of a project.
 
+**Limits, cancelling and what is never written over:** a git command that takes more than 15 minutes, or a build check that takes more than an hour, is stopped (`git_timeout_seconds` and `build_timeout_seconds` in `~/.urtc_updater_settings.json`), the Cancel button of the window stops the operation in progress, and git is never left waiting for a password. A first installation that is declined or does not pass its check is not left installed. An update is refused when the new version brings a file where you have an ignored one of your own, and a folder you replaced with a link or a junction is still a link afterwards.
+
 ## 🔌 Interfaces
 
 The program starts the Qt Quick window when it is run without arguments and has a full command line with `--cli` (it needs no display and no PySide6): `status [--offline]`, `install PROJECT`, `update PROJECT [--preview]`, `restore-backup PROJECT [--list]`, `clean-backups [--keep N] [--dry-run]`, `check [--notify] [--quiet]` (exit code 10 when something can be updated), `package list|check|install|rollback`, `evidence [--export FILE]` and `security`. Every command, flag and exit code, with real output, is in [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md); the window is described in [docs/QML_DESKTOP_GUI.md](docs/QML_DESKTOP_GUI.md). What the housekeeping and station commands do:
@@ -287,7 +289,7 @@ The program starts the Qt Quick window when it is run without arguments and has 
 - **Restoring one.** `urtc-updater --cli restore-backup <PROJECT> [--backup FOLDER] [--list]` puts a kept installation back. The installation being replaced is kept too, so the swap can be undone. The window offers the same two actions next to Update selected: Preview update (what the update would bring, without changing anything) and Restore previous version.
 - **Same version, new commits.** The version only moves on a release build, so `status` also compares each installed project's commit with the remote one (`git ls-remote`) and shows `NEW COMMITS` when GitHub has work the checkout lacks. The window shows the same state and offers Update.
 - **Looking before approving.** `urtc-updater --cli update <PROJECT> --preview` fetches the candidate and shows its commit, author, version, signature state and the build or tool files it changes, without touching the checkout.
-- **Notify only.** `urtc-updater --cli check [--notify] [--quiet]` lists what could be updated and changes nothing. It exits with code 10 when something can be updated, so a scheduled task can notify a person; `--notify` also shows a desktop notification.
+- **Notify only.** `urtc-updater --cli check [--notify] [--quiet]` lists what could be updated and changes nothing. It exits with code 10 when something can be updated, so a scheduled task can notify a person; `--notify` also shows a desktop notification. It exits with code 11 when something could not be checked (GitHub did not answer, commits could not be compared, a manifest is unreadable) and nothing else is pending.
 - **Evidence.** Every install, update and restore is recorded with time, host and user in `.urtc-updater/evidence.jsonl`, each line chained to the previous one by hash. `urtc-updater --cli evidence [--export FILE]` verifies the chain and can export it as one JSON document.
 - **Station profiles.** `"profiles"` in the settings file names the projects a machine works with and whether batches are allowed; `--profile NAME` (or `"profile"` in the settings) restricts `status`, `check`, `install` and `update` to it, and the window follows the same profile.
 
@@ -340,10 +342,7 @@ The suite has 1034 tests (`QT_QPA_PLATFORM=offscreen python -m pytest tests -q`;
   (without `--offline`) - `-` only appears when the GitHub check was
   skipped entirely.
 - `install`/`update` fails with "No non-versioning build-test.sh/.bat found": that checkout has no `build-test.sh` (`build-test.bat` on Windows). Update the project itself, or verify it by hand; this tool never runs a versioning build script instead.
-- `git pull --ff-only` fails: the local checkout has uncommitted changes
-  or diverged history - resolve that manually (`git status` in that
-  project's own directory) before retrying `update`. This tool never
-  force-resets a checkout.
+- `update` is refused because of local work (uncommitted changes, stashes, commits never pushed, a diverged history or a local file where the new version brings one): the message says which. Resolve it in that project's own directory (`git status`) before retrying. This tool never force-resets a checkout.
 
 ## 📂 Repository Structure
 

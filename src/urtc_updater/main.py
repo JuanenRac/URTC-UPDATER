@@ -85,6 +85,8 @@ def resolve_workspace_root() -> Path:
 
 #: Exit code of `check` when something can be updated (0: nothing to do).
 EXIT_UPDATES_AVAILABLE = 10
+#: Exit code of `check` when nothing is known to be pending but some project could not be checked.
+EXIT_CHECK_INCOMPLETE = 11
 
 
 def _same_version(local: LocalStatus, remote: RemoteStatus | None) -> bool:
@@ -106,6 +108,8 @@ def _commit_states(locals_: list[LocalStatus], remotes: dict[str, RemoteStatus])
 def _state_label(local: LocalStatus, remote: RemoteStatus | None, commit: str | None = None) -> str:
     if not local.installed:
         return "not installed"
+    if local.problem:
+        return "installed, manifest unreadable"
     if local.version is None:
         return "unknown (local)"
     if remote is None:
@@ -118,6 +122,8 @@ def _state_label(local: LocalStatus, remote: RemoteStatus | None, commit: str | 
         return "ahead of GitHub"
     if commit == commits.NEW_COMMITS:
         return "NEW COMMITS"
+    if commit == commits.UNKNOWN:
+        return "same version, commits not checked"
     return "up to date"
 
 
@@ -139,7 +145,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     if not args.json:
         print(f"Workspace root: {workspace_root}")
     local_discovery = discover_workspace(workspace_root)
-    local_by_name = {status.entry.name: status for status in local_discovery.projects}
+    local_by_name = {status.entry.name: status for status in local_discovery.projects + local_discovery.broken}
+    for status in local_discovery.broken:
+        print(f"WARNING: {status.entry.name}: invalid manifest: {status.problem}", file=sys.stderr)
 
     remotes: dict[str, RemoteStatus] = {}
     if not args.offline:
@@ -199,6 +207,7 @@ def cmd_status(args: argparse.Namespace) -> int:
                     "local_version": str(ls.version) if ls.version else None,
                     "github_version": str(remotes[ls.entry.name].version) if ls.entry.name in remotes and remotes[ls.entry.name].version else None,
                     "state": _state_label(ls, remotes.get(ls.entry.name), commit_map.get(ls.entry.name)),
+                    "problem": ls.problem,
                     "commit_state": commit_map.get(ls.entry.name),
                     "deployment_target": ls.entry.deploy,
                     "components": [
@@ -270,7 +279,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     on the code; with --notify it also shows a desktop notification."""
     workspace_root = Path(args.workspace).resolve() if args.workspace else default_workspace_root()
     local_discovery = discover_workspace(workspace_root)
-    installed = [status for status in local_discovery.projects if status.installed]
+    installed = [status for status in local_discovery.projects if status.installed] + list(local_discovery.broken)
     try:
         profile = profiles.load_profile(getattr(args, "profile", None))
     except ValueError as exc:
@@ -278,7 +287,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         return 1
     if profile is not None:
         installed = [status for status in installed if profile.allows(status.entry.name)]
-    remotes = fetch_all([status.entry for status in installed])
+    remotes = fetch_all([status.entry for status in installed if not status.problem])
     pending: list[str] = []
     for status in installed:
         remote = remotes.get(status.entry.name)
@@ -289,7 +298,25 @@ def cmd_check(args: argparse.Namespace) -> int:
         f"{name} (new commits at the same version)"
         for name, state in sorted(commit_map.items()) if state == commits.NEW_COMMITS
     ]
+    unchecked: list[str] = []
+    for status in installed:
+        name = status.entry.name
+        remote = remotes.get(name)
+        if status.problem:
+            unchecked.append(f"{name}: invalid manifest: {status.problem}")
+        elif remote is None or remote.version is None:
+            unchecked.append(f"{name}: {(remote.error if remote else None) or 'no answer from GitHub'}")
+        elif status.version is None:
+            unchecked.append(f"{name}: the installed version cannot be read")
+        elif commit_map.get(name) == commits.UNKNOWN:
+            unchecked.append(f"{name}: same version, but its commits could not be compared")
+    if unchecked:
+        print("Could not be checked:")
+        for item in unchecked:
+            print(f"  {item}")
     if not pending:
+        if unchecked:
+            return EXIT_CHECK_INCOMPLETE
         if not args.quiet:
             print("Everything checked is up to date.")
         return 0
@@ -454,7 +481,9 @@ def cmd_security(args: argparse.Namespace) -> int:
             if input("Turn it off anyway? [y/N] ").strip().lower() not in {"y", "yes"}:
                 print("Not changed.")
                 return 1
-    security.save_security(require_signed=new_signed, confirm_build=new_confirm)
+    if not security.save_security(require_signed=new_signed, confirm_build=new_confirm):
+        print(f"NOT saved: the settings file {settings.SETTINGS_PATH} cannot be written.", file=sys.stderr)
+        return 1
     print(f"Saved: signed commits {_on_off(new_signed)}, ask before the build check {_on_off(new_confirm)}.")
     return 0
 
@@ -603,7 +632,7 @@ def build_parser() -> argparse.ArgumentParser:
     update_p.set_defaults(func=cmd_update)
 
     check_p = subparsers.add_parser(
-        "check", help="Notify only: list what could be updated and change nothing (exit code 10 when something can).",
+        "check", help="Notify only: list what could be updated and change nothing (exit code 10 when something can, 11 when something could not be checked).",
     )
     check_p.add_argument("--workspace", help="Workspace root (default: this tool's own parent directory).")
     check_p.add_argument("--notify", action="store_true", help="Also show a desktop notification when updates are available.")
@@ -630,7 +659,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     security_p = subparsers.add_parser(
         "security",
-        help="Show or change the security options: require signed commits, ask before the build check (both off by default; turning one off asks first).",
+        help="Show or change the security options: require signed commits, ask before the build check (both on by default; turning one off asks first).",
     )
     security_p.add_argument("--require-signed", choices=["on", "off"], help="Save whether a candidate commit must carry a valid signature.")
     security_p.add_argument("--confirm-build", choices=["on", "off"], help="Save whether to ask before the build check of a candidate runs.")

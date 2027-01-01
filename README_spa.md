@@ -299,6 +299,8 @@ El resto de la política sigue, con las palabras del programa.
 
 Releases firmadas y tu trabajo local: cuando el commit más reciente no está firmado por una clave de confianza, basta la etiqueta firmada de la última release y se instala esa release. Una actualización conserva dist/, tus ajustes y hooks de git y lo que haya cambiado mientras se comprobaba la copia nueva; se rechaza cuando la copia de trabajo tiene stashes, commits que nunca se han subido o copias de trabajo enlazadas, o mientras un programa se está ejecutando desde ella. Un intercambio cortado a la mitad se deshace en el siguiente arranque, y la limpieza de copias nunca elimina la única que queda de un proyecto.
 
+**Límites, cancelación y lo que nunca se sobrescribe:** una orden de git que tarda más de 15 minutos, o una comprobación de compilación que tarda más de una hora, se detiene (`git_timeout_seconds` y `build_timeout_seconds` en `~/.urtc_updater_settings.json`), el botón Cancelar de la ventana detiene la operación en curso y git nunca se queda esperando una contraseña. Una primera instalación que se rechaza o no pasa su comprobación no queda instalada. Una actualización se rechaza cuando la versión nueva trae un archivo donde tienes uno tuyo ignorado, y una carpeta que sustituiste por un enlace o una unión (junction) sigue siendo un enlace después.
+
 ## 🔌 Interfaces
 
 El programa abre la ventana Qt Quick cuando se ejecuta sin argumentos y tiene una línea de comandos completa con `--cli` (no necesita pantalla ni PySide6): `status [--offline]`, `install PROYECTO`, `update PROYECTO [--preview]`, `restore-backup PROYECTO [--list]`, `clean-backups [--keep N] [--dry-run]`, `check [--notify] [--quiet]` (código de salida 10 cuando algo se puede actualizar), `package list|check|install|rollback`, `evidence [--export FILE]` y `security`. Cada comando, opción y código de salida, con salida real, está en [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md); la ventana se describe en [docs/QML_DESKTOP_GUI.md](docs/QML_DESKTOP_GUI.md). Qué hacen los comandos de mantenimiento y de puesto:
@@ -309,7 +311,7 @@ El programa abre la ventana Qt Quick cuando se ejecuta sin argumentos y tiene un
 - **Restaurar una.** `urtc-updater --cli restore-backup <PROYECTO> [--backup CARPETA] [--list]` devuelve una instalación conservada a su sitio. La instalación que se reemplaza también se conserva, así que el cambio se puede deshacer. La ventana ofrece las mismas dos acciones junto a Actualizar seleccionado: Vista previa de la actualización (lo que traería, sin cambiar nada) y Restaurar versión anterior.
 - **Misma versión, commits nuevos.** La versión solo cambia en un build de publicación, así que `status` también compara el commit de cada proyecto instalado con el remoto (`git ls-remote`) y muestra `NEW COMMITS` cuando GitHub tiene trabajo que la copia no tiene. La ventana muestra el mismo estado y ofrece Actualizar.
 - **Mirar antes de aprobar.** `urtc-updater --cli update <PROYECTO> --preview` descarga el candidato y muestra su commit, autor, versión, estado de firma y los archivos de build o de herramientas que cambia, sin tocar la copia.
-- **Solo avisar.** `urtc-updater --cli check [--notify] [--quiet]` lista lo que se podría actualizar y no cambia nada. Termina con código 10 cuando hay algo que actualizar, para que una tarea programada avise a una persona; `--notify` además muestra una notificación de escritorio.
+- **Solo avisar.** `urtc-updater --cli check [--notify] [--quiet]` lista lo que se podría actualizar y no cambia nada. Termina con código 10 cuando hay algo que actualizar, para que una tarea programada avise a una persona; `--notify` además muestra una notificación de escritorio. Sale con el código 11 cuando algo no se ha podido comprobar (GitHub no respondió, no se pudieron comparar los commits, un manifiesto no se puede leer) y no hay nada más pendiente.
 - **Evidencias.** Cada instalación, actualización y restauración se registra con hora, equipo y usuario en `.urtc-updater/evidence.jsonl`, con cada línea encadenada a la anterior por hash. `urtc-updater --cli evidence [--export ARCHIVO]` verifica la cadena y puede exportarla como un único documento JSON.
 - **Perfiles de estación.** `"profiles"` en el archivo de ajustes nombra los proyectos con los que trabaja una máquina y si se permiten lotes; `--profile NOMBRE` (o `"profile"` en los ajustes) limita `status`, `check`, `install` y `update` a él, y la ventana sigue el mismo perfil.
 
@@ -362,10 +364,7 @@ La suite tiene 1034 pruebas (`QT_QPA_PLATFORM=offscreen python -m pytest tests -
   `--offline`) - `-` solo aparece cuando la comprobación de GitHub se
   omitió por completo.
 - `install`/`update` falla con «No non-versioning build-test.sh/.bat found»: esa copia no tiene `build-test.sh` (`build-test.bat` en Windows). Actualiza el propio proyecto o verifícalo a mano; esta herramienta nunca ejecuta en su lugar un script de compilación que suba la versión.
-- `git pull --ff-only` falla: la copia local tiene cambios sin
-  commitear o el historial ha divergido - resuélvelo a mano (`git
-  status` dentro del propio directorio del proyecto) antes de reintentar
-  `update`. Esta herramienta nunca fuerza un reinicio de una copia.
+- `update` se rechaza por trabajo local (cambios sin confirmar, stashes, commits nunca subidos, un historial divergente o un archivo local donde la versión nueva trae uno): el mensaje dice cuál. Resuélvelo en el directorio del propio proyecto (`git status`) antes de reintentar. Esta herramienta nunca fuerza el reinicio de una copia.
 
 ## 📂 Estructura del repositorio
 

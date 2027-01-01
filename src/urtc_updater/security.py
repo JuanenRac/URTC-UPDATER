@@ -123,13 +123,13 @@ def lowering_of_change(*, require_signed: bool, confirm_build: bool) -> list[Cod
     return found
 
 
-def save_security(*, require_signed: bool, confirm_build: bool) -> None:
+def save_security(*, require_signed: bool, confirm_build: bool) -> bool:
     """Writes both options to the settings file. ``signature_policy`` is the name the signature module reads; the older ``require_signed_commits`` key is dropped so the two cannot disagree."""
     data = settings.load_settings()
     data.pop("require_signed_commits", None)
     data["signature_policy"] = "require" if require_signed else "warn"
     data[SETTING_CONFIRM_BUILD] = bool(confirm_build)
-    settings.replace_settings(data)
+    return settings.replace_settings(data)
 
 
 # ---------------------------------------------------------------------------

@@ -677,7 +677,7 @@ ApplicationWindow {
                     LabelText { text: ui("local_ecosystem_title"); font.pixelSize: 18; font.bold: true }
                     LabelText { text: ui("workspace_caption"); color: window.textMuted; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
                     LabelText { text: backend.workspaceRoot; color: window.textPrimary; font.pixelSize: 11; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
-                    GameButton { text: ui("browse_button"); Layout.fillWidth: true; accent: "#265c89"; onClicked: workspaceDialog.open() }
+                    GameButton { text: ui("browse_button"); enabled: !backend.busy; Layout.fillWidth: true; accent: "#265c89"; onClicked: workspaceDialog.open() }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: window.border }
                     MetricCard { Layout.fillWidth: true; caption: ui("metric_detected"); value: String(backend.discoveredCount); accent: window.cyan }
                     MetricCard { Layout.fillWidth: true; caption: ui("metric_installed"); value: String(backend.installedCount); accent: window.green }
@@ -729,7 +729,7 @@ ApplicationWindow {
                         }
                     }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 72; radius: 9; color: window.panelAlt
-                        LabelText { anchors.fill: parent; anchors.margins: 11; text: backend.selectedNotes(); color: window.textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap; elide: Text.ElideRight }
+                        LabelText { anchors.fill: parent; anchors.margins: 11; text: backend.notes; color: window.textMuted; font.pixelSize: 10; wrapMode: Text.WordWrap; elide: Text.ElideRight }
                     }
                 }
             }
@@ -786,6 +786,7 @@ ApplicationWindow {
                             }
                         }
                         LabelText { text: String(backend.operationProgress) + "%  " + backend.operationDetail; color: window.textMuted; font.pixelSize: 10; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                        GameButton { objectName: "cancelButton"; text: ui("cancel_button"); visible: backend.canCancel; Layout.fillWidth: true; accent: "#8a3a3a"; onClicked: backend.cancelOperation() }
                         Repeater {
                             model: backend.operationSteps
                             delegate: RowLayout {

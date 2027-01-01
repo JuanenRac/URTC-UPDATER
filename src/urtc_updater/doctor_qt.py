@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from . import doctor, doctor_texts, firmware_sync, settings
+from . import doctor, doctor_texts, firmware_sync, i18n, settings
 
 _LANGUAGE_NAMES = {"en": "english", "es": "spanish", "it": "italian", "fr": "french", "de": "german", "zh": "chinese", "ja": "japanese", "pt": "portuguese"}
 
@@ -119,7 +119,8 @@ class DoctorModel(QObject):
 
     @Slot(bool)
     def setSyncEnabled(self, value: bool) -> None:
-        settings.save_settings(**{firmware_sync.SETTING: bool(value)})
+        if not settings.save_settings(**{firmware_sync.SETTING: bool(value)}):
+            self._message = i18n.t(self._code(), "settings_not_saved", path=settings.SETTINGS_PATH)
         self.changed.emit()
 
     @Property(str, notify=changed)

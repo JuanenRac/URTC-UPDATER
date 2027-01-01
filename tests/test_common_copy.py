@@ -44,8 +44,19 @@ def test_a_copied_file_is_not_edited_by_hand(lock_path):
         assert _digest(lock_path.parent / name) == expected["sha256"], f"{name} differs from the lock: sync it again instead of editing it"
 
 
+#: The folder names the updater gives to the copy it checks before accepting an update or a new installation.
+_UPDATE_CHECK_FOLDER = re.compile(r"^\..+\.(?:update|clone)-[0-9a-f]{32}$")
+
+
+def _in_update_check() -> bool:
+    """True on a person's computer while the updater checks a candidate: the shared repository next to it is whatever version they have."""
+    return os.environ.get("URTC_UPDATER_CANDIDATE") == "1" or _UPDATE_CHECK_FOLDER.match(ROOT.name) is not None
+
+
 @pytest.mark.parametrize("lock_path", LOCKS, ids=lambda path: path.parent.name)
 def test_the_copies_have_not_fallen_behind_the_shared_repository(lock_path):
+    if _in_update_check():
+        pytest.skip("comparing with the neighbouring shared repository is for development and CI, not for accepting an update")
     _shared_repository()
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
     for name, entry in lock["files"].items():
@@ -61,6 +72,15 @@ def test_on_a_runner_a_missing_shared_repository_fails_instead_of_skipping(monke
     monkeypatch.delenv("URTC_CI", raising=False)
     with pytest.raises(pytest.skip.Exception):
         _shared_repository()
+
+
+@pytest.mark.parametrize("lock_path", LOCKS, ids=lambda path: path.parent.name)
+def test_an_update_check_does_not_compare_with_a_shared_repository_of_another_version(monkeypatch, tmp_path, lock_path):
+    (tmp_path / "spec").mkdir()
+    monkeypatch.setattr(sys.modules[__name__], "COMMON", tmp_path)   # a neighbour that has none of the copied files
+    monkeypatch.setenv("URTC_UPDATER_CANDIDATE", "1")
+    with pytest.raises(pytest.skip.Exception):
+        test_the_copies_have_not_fallen_behind_the_shared_repository(lock_path)
 
 
 def test_every_workflow_job_that_runs_the_tests_checks_out_the_shared_repository_first():

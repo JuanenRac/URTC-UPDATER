@@ -160,7 +160,7 @@ def test_the_command_line_has_the_sync_action():
 
 def test_the_option_is_saved_and_can_be_switched_off_again(monkeypatch, capsys):
     saved: dict = {}
-    monkeypatch.setattr(settings, "save_settings", lambda **updates: saved.update(updates))
+    monkeypatch.setattr(settings, "save_settings", lambda **updates: saved.update(updates) or True)
     assert fs.cmd_sync(argparse.Namespace(option="on", yes=False, dry_run=False, workspace=None)) == 0
     assert saved == {fs.SETTING: True} and "ON" in capsys.readouterr().out
     assert fs.cmd_sync(argparse.Namespace(option="off", yes=False, dry_run=False, workspace=None)) == 0

@@ -83,11 +83,11 @@
     {
       "id": "sec",
       "column": 1,
-      "level": "config",
+      "level": "contract",
       "title": "Security and evidence",
       "lines": [
         "signed commits, a question before",
-        "the build: off by default;",
+        "the build: both on by default;",
         "a hash-chained log of every step"
       ],
       "code": [
@@ -142,7 +142,6 @@
   "legend": {
     "tested": "covered by tests on a computer",
     "contract": "the step that protects a working install",
-    "config": "off by default, chosen by the person",
     "external": "a person, GitHub or another repository"
   },
   "footer": "A robot-control cell must never update overnight without a person approving the exact action."

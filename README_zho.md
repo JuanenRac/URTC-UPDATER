@@ -197,6 +197,8 @@ URTC-UPDATER 是让装有 URTC 仓库的电脑保持最新的程序。它根据�
 
 签名发布版本与您的本地工作：当最新的提交没有用受信任的密钥签名时，只需最新发布版本的签名标签即可，安装的就是该发布版本。更新会保留 dist/、您的 git 设置和钩子，以及在检查新副本期间发生的改动；当检出目录中有 stash、从未推送的提交或链接的工作副本，或者有程序正在其中运行时，更新会被拒绝。中途被打断的替换会在下次启动时撤销，清理副本时也绝不会删除某个项目的唯一副本。
 
+**时间限制、取消以及绝不覆盖的内容：** 超过 15 分钟的 git 命令或超过一小时的构建检查会被停止（`~/.urtc_updater_settings.json` 中的 `git_timeout_seconds` 和 `build_timeout_seconds`），窗口的取消按钮可停止正在进行的操作，git 绝不会停在那里等待密码。被拒绝或未通过检查的首次安装不会保留。如果新版本带来的文件正好位于您自己的被忽略文件处，更新会被拒绝；您用链接或目录联接（junction）替换的文件夹，更新后仍然是链接。
+
 ## 🔌 接口
 
 不带参数运行时程序会打开 Qt Quick 窗口，并通过 `--cli` 提供完整的命令行（不需要显示器，也不需要 PySide6）：`status [--offline]`、`install 项目`、`update 项目 [--preview]`、`restore-backup 项目 [--list]`、`clean-backups [--keep N] [--dry-run]`、`check [--notify] [--quiet]`（有可更新内容时退出码为 10）、`package list|check|install|rollback`、`evidence [--export FILE]` 和 `security`。每个命令、选项和退出码以及真实输出见 [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md)；窗口在 [docs/QML_DESKTOP_GUI.md](docs/QML_DESKTOP_GUI.md) 中说明。维护和工作站命令的作用如下：
@@ -207,7 +209,7 @@ URTC-UPDATER 是让装有 URTC 仓库的电脑保持最新的程序。它根据�
 - **恢复其中一份。** `urtc-updater --cli restore-backup <项目> [--backup 文件夹] [--list]` 会把保留的安装放回原位。被替换的安装也会被保留，因此这次互换可以撤销。窗口中在“更新所选项”旁边提供同样的两个操作：预览更新（不更改任何内容，查看更新会带来什么）和恢复上一个版本。
 - **版本相同，但有新提交。** 版本号只在发布构建时变化，所以 `status` 还会把每个已安装项目的提交与远程提交（`git ls-remote`）比较，当 GitHub 上有该副本没有的内容时显示 `NEW COMMITS`。窗口显示同样的状态并提供更新。
 - **批准前先看。** `urtc-updater --cli update <项目> --preview` 会获取候选版本并显示其提交、作者、版本、签名状态以及它更改的构建或工具文件，而不触碰该副本。
-- **仅通知。** `urtc-updater --cli check [--notify] [--quiet]` 列出可以更新的内容，但不做任何更改。有可更新内容时以代码 10 退出，便于计划任务通知相关人员；`--notify` 还会显示桌面通知。
+- **仅通知。** `urtc-updater --cli check [--notify] [--quiet]` 列出可以更新的内容，但不做任何更改。有可更新内容时以代码 10 退出，便于计划任务通知相关人员；`--notify` 还会显示桌面通知。当有内容无法检查（GitHub 未响应、无法比较提交、清单无法读取）且没有其他待处理项时，退出码为 11。
 - **证据。** 每次安装、更新和恢复都会连同时间、主机和用户记录在 `.urtc-updater/evidence.jsonl` 中，每一行都通过哈希与上一行链接。`urtc-updater --cli evidence [--export 文件]` 会验证该链，并可将其导出为一个 JSON 文档。
 - **工作站配置档。** 设置文件中的 `"profiles"` 指明一台机器处理哪些项目以及是否允许批量操作；`--profile 名称`（或设置中的 `"profile"`）会把 `status`、`check`、`install` 和 `update` 限制在其中，窗口也遵循同一配置档。
 
@@ -257,7 +259,7 @@ status` / `run.bat --cli install <name>` / `run.bat --cli update
 - `status` 在某个项目的 GitHub 版本处显示 `?`：无法为它读取 GitHub。STATE 列会说明原因（例如 `installed, GitHub unknown (HTTP 404)` 或请求限额提示）。
 - `status` 对 GitHub 显示 `-` 但没有显示任何错误：运行 `status`（不带 `--offline`）——`-` 只会在 GitHub 检查被完全跳过时出现。
 - `install`/`update` 失败并提示 "No non-versioning build-test.sh/.bat found"：该副本没有 `build-test.sh`（Windows 上为 `build-test.bat`）。请更新项目本身，或手动验证；本工具绝不会改为运行会提升版本号的构建脚本。
-- `git pull --ff-only` 失败：本地检出存在未提交的修改，或历史已分叉——请手动解决该问题（在该项目自身的目录中运行 `git status`）后再重试 `update`。本工具从不对检出进行强制重置。
+- 因本地工作（未提交的修改、stash、从未推送的提交、历史分叉，或新版本文件所在位置已有本地文件）`update` 会被拒绝：提示信息会说明是哪一种。请在该项目自身的目录中解决（`git status`）后再重试。本工具从不对检出进行强制重置。
 
 ## 📂 仓库结构
 

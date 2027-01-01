@@ -17,6 +17,7 @@ stdlib-only and continues to work on a headless CM5 without Qt installed.
 from __future__ import annotations
 
 import ctypes
+import dataclasses
 import logging
 import sys
 import threading
@@ -29,12 +30,12 @@ from PySide6.QtCore import Property, QCoreApplication, QEvent, QObject, QUrl, Si
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 
-from . import __version__, evidence, i18n, profiles, security, settings
-from .commits import NEW_COMMITS, commit_states
+from . import __version__, evidence, i18n, process, profiles, security, settings
+from .commits import NEW_COMMITS, UNKNOWN, commit_states
 from .compat_view import compat_matrix_path
 from .doctor_qt import DoctorModel
 from .detect import LocalStatus, discover_workspace
-from . import flasher_handoff
+from . import firmware_sync, flasher_handoff
 from .github_client import RemoteStatus, discover_remote_projects, fetch_all
 from .install import InstallError, install_or_update, is_running_checkout, list_backups, preview_update, restore_backup
 from .logs import prune_logs
@@ -48,6 +49,7 @@ from .urtc_pkg.compat_qt import CompatModel
 from .urtc_pkg.evidence_history_qt import EvidenceHistoryModel
 from .urtc_pkg.help_qt import HelpModel
 from .urtc_pkg.update_qt import UpdateModel
+from .updater_core import COMMON_REPO
 from .updater_core import PROFILE as _PROFILE
 
 
@@ -97,6 +99,8 @@ _GUI_LOGGER = logging.getLogger("urtc_updater.gui")
 def _state_key(local: LocalStatus, remote: RemoteStatus | None, commit: str | None = None) -> str:
     if not local.installed:
         return "state_not_installed"
+    if local.problem:
+        return "state_manifest_unreadable"
     if local.version is None:
         return "state_unknown_local"
     if remote is None:
@@ -109,6 +113,8 @@ def _state_key(local: LocalStatus, remote: RemoteStatus | None, commit: str | No
         return "state_ahead"
     if commit == NEW_COMMITS:
         return "state_new_commits"
+    if commit == UNKNOWN:
+        return "state_commits_unchecked"
     return "state_up_to_date"
 
 
@@ -151,6 +157,10 @@ class UpdaterBridge(QObject):
         self._deploy = "all"
         self._selected = ""
         self._busy = False
+        #: An install, update or preview is running: it can be cancelled.
+        self._working = False
+        self._offer_after_refresh = False
+        self._batch_updated: list[str] = []
         self._status = ""
         self._activity: list[str] = []
         self._operation_steps: list[dict[str, str]] = []
@@ -283,6 +293,27 @@ class UpdaterBridge(QObject):
     @Property(bool, notify=busyChanged)
     def busy(self) -> bool:
         return self._busy
+
+    @Property(bool, notify=busyChanged)
+    def canCancel(self) -> bool:
+        return self._busy and self._working
+
+    @Slot()
+    def cancelOperation(self) -> None:
+        """Ends what is running (git, the build check and everything they started); what was installed stays as it was."""
+        if not self.canCancel:
+            return
+        process.cancel_requested.set()
+        self._append_activity(self.text("log_cancel_requested"))
+
+    def _begin_work(self) -> None:
+        process.cancel_requested.clear()
+        self._working = True
+
+    def _saved(self, saved: bool) -> bool:
+        if not saved:
+            self._append_activity(self._t("settings_not_saved", path=settings.SETTINGS_PATH))
+        return saved
 
     @Property(str, notify=summaryChanged)
     def workspaceRoot(self) -> str:
@@ -458,7 +489,7 @@ class UpdaterBridge(QObject):
     @Slot(bool)
     def saveCommonCheck(self, on: bool) -> None:
         """The notice for a project that asks for newer shared contracts: on warns in the status list, off says nothing. It never holds an update back."""
-        settings.save_min_common_check(bool(on))
+        self._saved(settings.save_min_common_check(bool(on)))
         self.securityChanged.emit()
 
     @Slot(bool, bool, result=str)
@@ -471,9 +502,9 @@ class UpdaterBridge(QObject):
 
     @Slot(bool, bool)
     def saveSecurity(self, require_signed: bool, confirm_build: bool) -> None:
-        security.save_security(require_signed=require_signed, confirm_build=confirm_build)
-        on, off = self._t("security_on"), self._t("security_off")
-        self._append_activity(self._t("security_saved", signed=on if require_signed else off, confirm=on if confirm_build else off))
+        if self._saved(security.save_security(require_signed=require_signed, confirm_build=confirm_build)):
+            on, off = self._t("security_on"), self._t("security_off")
+            self._append_activity(self._t("security_saved", signed=on if require_signed else off, confirm=on if confirm_build else off))
         self.securityChanged.emit()
 
     def _ask_build(self, request: security.BuildRequest) -> bool:
@@ -573,7 +604,7 @@ class UpdaterBridge(QObject):
         if language not in {code for code, _label in i18n.LANGUAGES}:
             return
         self._lang = language
-        i18n.save_lang_preference(language)
+        self._saved(i18n.save_lang_preference(language))
         for model in (self._update_model, self._packages_model, self._help_model, self._compat_model, self._history_model, self._doctor_model):
             if model is not None:
                 model.languageChanged()
@@ -582,6 +613,7 @@ class UpdaterBridge(QObject):
         self.deployOptionsChanged.emit()
         self.projectsChanged.emit()
         self.summaryChanged.emit()
+        self.selectionChanged.emit()
 
     @Slot(str)
     def setDeploy(self, deploy: str) -> None:
@@ -605,12 +637,12 @@ class UpdaterBridge(QObject):
     @Slot(str)
     def setWorkspaceUrl(self, url: str) -> None:
         path = QUrl(url).toLocalFile() if url.startswith("file:") else url
-        if not path:
-            return
+        if not path or self._busy:
+            return   # what is running keeps the folder the person confirmed it for
         self._workspace_root = Path(path)
         # Real user request: remember this choice - previously reset to
         # main.py's own default_workspace_root() on every single launch.
-        settings.save_workspace_root(self._workspace_root)
+        self._saved(settings.save_workspace_root(self._workspace_root))
         self._append_activity(self.text("log_workspace_changed").format(path=self._workspace_root))
         self.summaryChanged.emit()
         self.refresh(False)
@@ -628,7 +660,7 @@ class UpdaterBridge(QObject):
         self._set_busy(True, self.text("status_scanning"))
         self._append_activity(self.text("log_local_scan"))
         local_discovery = discover_workspace(self._workspace_root)
-        self._locals = [item for item in local_discovery.projects if self._allowed(item.entry.name)]
+        self._locals = [item for item in local_discovery.projects + local_discovery.broken if self._allowed(item.entry.name)]
         self._remotes = {}
         self._commits = {}
         self.projectsChanged.emit()
@@ -652,7 +684,10 @@ class UpdaterBridge(QObject):
                 remotes = fetch_all([status.entry for status in self._locals])
                 detail = exc.args[0] if exc.args and isinstance(exc.args[0], str) else str(exc)
                 errors = (self._t("inst_remote_unavailable", error=localize(self._lang, detail)),)
-            local_by_name = {status.entry.name: status for status in self._locals}
+            local_by_name = {
+                status.entry.name: dataclasses.replace(status, entry=remotes[status.entry.name].entry) if status.problem and status.entry.name in remotes else status
+                for status in self._locals
+            }
             entries = {name: status.entry for name, status in local_by_name.items()}
             entries.update({name: status.entry for name, status in remotes.items()})
             combined = [
@@ -688,6 +723,8 @@ class UpdaterBridge(QObject):
             return
         verb = self.text("action_installing" if action == "install" else "action_updating")
         self._start_operation(skip_build)
+        self._begin_work()
+        workspace = self._workspace_root
         self._set_busy(True, self.text("status_action_progress").format(verb=verb, name=selected.entry.name))
         self._append_activity(self.text("log_action_started").format(verb=verb, name=selected.entry.name))
 
@@ -697,7 +734,7 @@ class UpdaterBridge(QObject):
 
             self._actionResult.emit(
                 selected.entry.name,
-                install_or_update(selected.entry, self._workspace_root, build=not skip_build, progress=report),
+                install_or_update(selected.entry, workspace, build=not skip_build, progress=report),
             )
 
         threading.Thread(target=worker, daemon=True, name="urtc-updater-action").start()
@@ -734,6 +771,7 @@ class UpdaterBridge(QObject):
         if not selected.installed:
             self._append_activity(self.text("msg_not_installed_yet").format(name=selected.entry.name))
             return
+        self._begin_work()
         self._set_busy(True, self._t("log_preview_started", name=selected.entry.name))
         self._append_activity(self._t("log_preview_started", name=selected.entry.name))
 
@@ -771,6 +809,7 @@ class UpdaterBridge(QObject):
     def _on_log_lines(self, lines: object) -> None:
         for line in list(lines):  # type: ignore[call-overload]
             self._append_activity(line)
+        self._working = False
         self._set_busy(False, self.text("status_ready"))
 
     @Slot(str, object)
@@ -812,6 +851,11 @@ class UpdaterBridge(QObject):
             return
 
         verb = self.text("action_installing" if action == "install" else "action_updating")
+        # the shared contracts first: the build check of the others compares their copies with the folder next to them
+        targets.sort(key=lambda item: item.entry.name != COMMON_REPO)
+        self._batch_updated = []
+        self._begin_work()
+        workspace = self._workspace_root
         self._start_operation(skip_build, batch_total=len(targets))
         self._set_busy(True, self._t("status_batch_progress", verb=verb, total=len(targets)))
         self._append_activity(self._t("log_batch_started", verb=verb, total=len(targets)))
@@ -819,31 +863,33 @@ class UpdaterBridge(QObject):
         def worker() -> None:
             outcome: list[object] = []
             for index, selected in enumerate(targets, start=1):
+                if process.cancel_requested.is_set():
+                    break
                 self._batchProject.emit(index, len(targets), selected.entry.name)
 
                 def report(phase: str, detail: object, *, position: int = index, total: int = len(targets), name: str = selected.entry.name) -> None:
                     self._operationCheckpoint.emit(phase, detail, f"[{position}/{total}] {name}: ")
 
-                outcome.extend(
-                    install_or_update(
-                        selected.entry,
-                        self._workspace_root,
-                        build=not skip_build,
-                        progress=report,
-                    )
-                )
+                results = install_or_update(selected.entry, workspace, build=not skip_build, progress=report)
+                if all(result.ok for result in results):
+                    self._batch_updated.append(selected.entry.name)
+                outcome.extend(results)
             self._actionResult.emit(self._t("batch_result_name", total=len(targets)), outcome)
 
         threading.Thread(target=worker, daemon=True, name="urtc-updater-batch").start()
 
-    @Slot(result=str)
     def selectedNotes(self) -> str:
         selected = next((item for item in self._locals if item.entry.name == self._selected), None)
         if selected is None:
             return self.text("note_default")
+        if selected.problem:
+            return self._t("note_manifest_problem", reason=selected.problem)
         entry = selected.entry
         tech = f"\n{self.text('note_tech').format(tech=', '.join(entry.tech))}" if entry.tech else ""
         return f"{entry.notes or self.text('notes_empty')}{tech}\n{self.text('note_build').format(build=entry.note or self.text('build_empty'))}"
+
+    #: A property, so the panel is drawn again when the selected project or the language changes.
+    notes = Property(str, selectedNotes, notify=selectionChanged)
 
     # -- Worker completions ----------------------------------------------
     @Slot(object, object, object)
@@ -857,20 +903,25 @@ class UpdaterBridge(QObject):
         self.deployOptionsChanged.emit()
         self._set_busy(False, "; ".join(error_list[:2]) if error_list else self.text("status_ready"))
         self._append_activity(self.text("log_github_ready").format(projects=len(self._locals)))
+        if self._offer_after_refresh:
+            self._offer_after_refresh = False
+            doctor_model = self.doctor
+            if isinstance(doctor_model, DoctorModel) and doctor_model.offer_after_update(firmware_sync.SOURCE_REPO):
+                self._append_activity(doctor_model.t("sync_confirm"))
 
     @Slot(str, object)
     def _on_action_result(self, name: str, results: object) -> None:
         outcome = list(results)  # type: ignore[arg-type]
         ok = all(result.ok for result in outcome)
         self._finish_operation(ok, outcome)
+        self._working = False
+        updated, self._batch_updated = self._batch_updated, []
+        # asked once the window has read the folders again: while it is busy the offer is refused
+        self._offer_after_refresh = firmware_sync.SOURCE_REPO in updated or (ok and name == firmware_sync.SOURCE_REPO)
         self._set_busy(False, self.text("status_ready"))
         result_key = "log_result_ok" if ok else "log_result_failed"
         self._append_activity(self.text("log_action_finished").format(name=name, result=self.text(result_key)))
         self.refresh(False)
-        if ok:
-            doctor_model = self.doctor
-            if isinstance(doctor_model, DoctorModel) and doctor_model.offer_after_update(name):
-                self._append_activity(doctor_model.t("sync_confirm"))
 
     @Slot(str, object, str)
     def _on_operation_checkpoint(self, phase: str, message: object, prefix: str) -> None:
@@ -973,6 +1024,17 @@ class UpdaterBridge(QObject):
         return next((item for item in self._locals if item.entry.name == self._selected), None)
 
 
+def _runs_the_pending_release(root: Path) -> bool:
+    """Whether this very program is the release whose first start is pending: only then does its window coming up prove that the release starts.
+    A copy run from the source folder, or an older release, must leave the mark so the new one can still be rolled back."""
+    if update_service.pending_first_start(root) != __version__:
+        return False
+    try:
+        return Path(__file__).resolve().is_relative_to(Path(root).resolve())
+    except OSError:
+        return False
+
+
 def _set_windows_app_id() -> None:
     """Gives the process its own identity on Windows, so the taskbar shows this window's icon and not the one of Python."""
     if sys.platform == "win32":
@@ -1009,7 +1071,8 @@ def launch_qt_gui(workspace_root: Path) -> int:
     for window in engine.rootObjects():
         if hasattr(window, "setIcon"):
             window.setIcon(app.windowIcon())
-    update_service.mark_started(bridge.updates.controller.service.root)
+    if _runs_the_pending_release(bridge.updates.controller.service.root):
+        update_service.mark_started(bridge.updates.controller.service.root)
     bridge.updates.startupCheck()  # does nothing unless the person turned the automatic check on
     code = app.exec()
     # The windows go first, while the bridge their bindings read still exists: the other way round every binding of the window reads a null `backend` while it closes and the

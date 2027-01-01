@@ -298,6 +298,8 @@ Le reste de la politique suit, dans les mots du programme.
 
 Releases signées et votre travail local : lorsque le commit le plus récent n'est pas signé par une clé de confiance, l'étiquette signée de la dernière release suffit et c'est cette release qui est installée. Une mise à jour conserve dist/, vos réglages et hooks git ainsi que ce qui a changé pendant la vérification de la nouvelle copie ; elle est refusée lorsque la copie de travail contient des stashes, des commits jamais poussés ou des copies de travail liées, ou tant qu'un programme s'exécute depuis celle-ci. Un échange interrompu au milieu est annulé au démarrage suivant, et le nettoyage des copies ne supprime jamais la seule copie d'un projet.
 
+**Limites, annulation et ce qui n'est jamais écrasé :** une commande git qui dure plus de 15 minutes, ou une vérification de compilation qui dure plus d'une heure, est arrêtée (`git_timeout_seconds` et `build_timeout_seconds` dans `~/.urtc_updater_settings.json`), le bouton Annuler de la fenêtre arrête l'opération en cours, et git n'attend jamais un mot de passe. Une première installation refusée ou qui ne passe pas sa vérification ne reste pas installée. Une mise à jour est refusée quand la nouvelle version apporte un fichier là où vous en avez un à vous, ignoré, et un dossier que vous avez remplacé par un lien ou une jonction reste un lien ensuite.
+
 ## 🔌 Interfaces
 
 Le programme ouvre la fenêtre Qt Quick quand on le lance sans argument et offre une ligne de commande complète avec `--cli` (sans écran ni PySide6) : `status [--offline]`, `install PROJET`, `update PROJET [--preview]`, `restore-backup PROJET [--list]`, `clean-backups [--keep N] [--dry-run]`, `check [--notify] [--quiet]` (code de sortie 10 quand quelque chose peut être mis à jour), `package list|check|install|rollback`, `evidence [--export FILE]` et `security`. Chaque commande, option et code de sortie, avec une vraie sortie, est dans [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md) ; la fenêtre est décrite dans [docs/QML_DESKTOP_GUI.md](docs/QML_DESKTOP_GUI.md). Ce que font les commandes d'entretien et de poste :
@@ -308,7 +310,7 @@ Le programme ouvre la fenêtre Qt Quick quand on le lance sans argument et offre
 - **En restaurer une.** `urtc-updater --cli restore-backup <PROJET> [--backup DOSSIER] [--list]` remet en place une installation conservée. L'installation remplacée est conservée aussi, donc l'échange peut être annulé. La fenêtre propose les deux mêmes actions à côté de Mettre à jour la sélection : Aperçu de la mise à jour (ce qu'elle apporterait, sans rien modifier) et Restaurer la version précédente.
 - **Même version, nouveaux commits.** La version ne change que lors d'une compilation de publication ; `status` compare donc aussi le commit de chaque projet installé à celui du distant (`git ls-remote`) et affiche `NEW COMMITS` quand GitHub a du travail que la copie n'a pas. La fenêtre affiche le même état et propose la mise à jour.
 - **Regarder avant d'approuver.** `urtc-updater --cli update <PROJET> --preview` récupère le candidat et affiche son commit, son auteur, sa version, l'état de sa signature et les fichiers de compilation ou d'outils qu'il modifie, sans toucher à la copie.
-- **Notifier seulement.** `urtc-updater --cli check [--notify] [--quiet]` liste ce qui pourrait être mis à jour et ne change rien. Il se termine avec le code 10 quand quelque chose peut l'être, afin qu'une tâche planifiée prévienne une personne ; `--notify` affiche aussi une notification de bureau.
+- **Notifier seulement.** `urtc-updater --cli check [--notify] [--quiet]` liste ce qui pourrait être mis à jour et ne change rien. Il se termine avec le code 10 quand quelque chose peut l'être, afin qu'une tâche planifiée prévienne une personne ; `--notify` affiche aussi une notification de bureau. Le code de sortie est 11 quand quelque chose n'a pas pu être vérifié (GitHub n'a pas répondu, les commits n'ont pas pu être comparés, un manifeste est illisible) et que rien d'autre n'est en attente.
 - **Preuves.** Chaque installation, mise à jour et restauration est consignée avec l'heure, la machine et l'utilisateur dans `.urtc-updater/evidence.jsonl`, chaque ligne étant chaînée à la précédente par hash. `urtc-updater --cli evidence [--export FICHIER]` vérifie la chaîne et peut l'exporter en un seul document JSON.
 - **Profils de poste.** `"profiles"` dans le fichier de réglages nomme les projets d'une machine et si les lots sont autorisés ; `--profile NOM` (ou `"profile"` dans les réglages) y limite `status`, `check`, `install` et `update`, et la fenêtre suit le même profil.
 
@@ -361,10 +363,7 @@ La suite compte 1034 tests (`QT_QPA_PLATFORM=offscreen python -m pytest tests -q
   (sans `--offline`) - `-` n'apparaît que quand la vérification GitHub a
   été complètement sautée.
 - `install`/`update` échoue avec « No non-versioning build-test.sh/.bat found » : cette copie n'a pas de `build-test.sh` (`build-test.bat` sous Windows). Mettez à jour le projet lui-même ou vérifiez-le à la main ; cet outil ne lance jamais à la place un script de compilation qui incrémente la version.
-- `git pull --ff-only` échoue : la copie locale a des modifications non
-  commitées ou l'historique a divergé - résolvez cela manuellement (`git
-  status` dans le répertoire propre du projet) avant de réessayer
-  `update`. Cet outil ne force jamais une réinitialisation d'une copie locale.
+- `update` est refusé à cause du travail local (modifications non validées, stashs, commits jamais poussés, historique divergent ou fichier local là où la nouvelle version en apporte un) : le message dit lequel. Réglez cela dans le répertoire du projet (`git status`) avant de réessayer. Cet outil ne réinitialise jamais de force une copie.
 
 ## 📂 Structure du dépôt
 

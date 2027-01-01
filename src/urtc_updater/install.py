@@ -28,13 +28,13 @@ import subprocess
 import os
 import time
 from contextlib import contextmanager
-from shutil import copy2, copytree, rmtree
+from shutil import rmtree
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
-from . import preserve
+from . import links, preserve, process
 from .evidence import installed_state, record_attempt
 from .messages import coded
 from .project_manifest import ManifestValidationError, ProjectManifest, parse_manifest
@@ -159,12 +159,16 @@ class InstallResult:
     unavailable: bool = False
 
 
+def _stopped(cmd: list[str], stopped: process.Stopped) -> "InstallError":
+    if stopped.reason == "cancelled":
+        return InstallError(coded("cancelled"))
+    return InstallError(coded("timed_out", command=" ".join(cmd[:2]), seconds=stopped.seconds))
+
+
 def _run(
-    cmd: list[str], cwd: Path, *, capture_output: bool = False, env: dict[str, str] | None = None
+    cmd: list[str], cwd: Path, *, capture_output: bool = False, env: dict[str, str] | None = None, cancellable: bool = True
 ) -> subprocess.CompletedProcess[str]:
-    kwargs: dict[str, Any] = {"cwd": str(cwd), "check": False}
-    if env is not None:
-        kwargs["env"] = env
+    kwargs: dict[str, Any] = {}
     if capture_output:
         kwargs.update({"capture_output": True, "text": True})
     # The GUI is started with pythonw on Windows. Do not let git or a child
@@ -184,9 +188,11 @@ def _run(
         if cmd[0] == "git":
             kwargs["encoding"] = "utf-8"
     try:
-        return subprocess.run(cmd, **kwargs)
+        return process.run(cmd, cwd, env=env, cancellable=cancellable, **kwargs)
     except FileNotFoundError as exc:
         raise InstallError(coded("tool_missing", tool=cmd[0], error=str(exc))) from exc
+    except process.Stopped as stopped:
+        raise _stopped(cmd, stopped) from stopped
 
 
 def _rmtree_best_effort(path: Path) -> None:
@@ -369,21 +375,56 @@ def _carry_over_local_data(old_path: Path, staging_path: Path, *, progress: Prog
     outside every checkout entirely is real, separate, future work this
     fix does not attempt)."""
     carried = 0
-    for rel_path in _real_untracked_paths(old_path):
+    names = _real_untracked_paths(old_path)
+    # git does not list a link that leads nowhere: look for the links of the project folder itself too
+    names += [child.name for child in old_path.iterdir() if links.is_link(child) and child.name not in {n.rstrip("/") for n in names}]
+    for rel_path in names:
         if any(part in _NEVER_CARRIED_OVER_DIR_NAMES for part in rel_path.replace("\\", "/").split("/")):
+            continue
+        linked = links.linked_part(old_path, rel_path)
+        if linked is not None:
+            destination = staging_path / linked
+            if links.is_link(destination):
+                continue   # already made, or tracked as a link
+            if os.path.lexists(destination):
+                raise OSError(f"{linked.as_posix()} is a link to another place and the new version has its own folder with that name")
+            links.make_again(old_path / linked, destination)
+            carried += 1
             continue
         source = old_path / rel_path
         if not source.exists():
             continue  # a real race (removed between `git status` and now) - nothing left to carry
-        destination = staging_path / rel_path
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        if source.is_dir():
-            copytree(source, destination, dirs_exist_ok=True, symlinks=True)
-        else:
-            copy2(source, destination)
+        links.copy_keeping_links(source, staging_path / rel_path)
         carried += 1
     if carried:
         _checkpoint(progress, "validation", "cp_carried", count=carried)
+
+
+def _local_files_in_the_way(path: Path, candidate: str) -> list[str]:
+    """The files the candidate adds where this folder already has its own untracked or ignored one with other contents: git overwrites an ignored
+    file without a word, so the update has to stop and name them."""
+    added = subprocess.run(
+        ["git", "diff", "--name-only", "-z", "--no-renames", "--diff-filter=A", "HEAD", candidate],
+        cwd=str(path), check=False, capture_output=True, **_GIT_PATHS,
+    )
+    if added.returncode != 0:
+        raise OSError(f"git diff failed: {added.stderr.strip()}")
+    found: list[str] = []
+    for name in (part for part in added.stdout.split("\0") if part):
+        parts = Path(name).parts
+        blocking = next((Path(*parts[:i]) for i in range(1, len(parts)) if (path / Path(*parts[:i])).is_file()), None)
+        if blocking is not None:
+            found.append(blocking.as_posix())
+            continue
+        local = path / name
+        if not os.path.lexists(local):
+            continue
+        if local.is_file():
+            mine = _git_text(path, "hash-object", f"--path={name}", str(local))
+            if mine and mine == _git_text(path, "rev-parse", f"{candidate}:{name}"):
+                continue
+        found.append(name)
+    return sorted(set(found))
 
 
 def _validated_manifest_text(text: str, entry: ProjectEntry) -> ProjectManifest:
@@ -441,6 +482,7 @@ def clone_or_pull(
     *,
     verify_build: bool = True,
     progress: ProgressCallback | None = None,
+    check_new: Callable[[Path], InstallResult] | None = None,
 ) -> InstallResult:
     """git clone if this project isn't checked out yet under
     workspace_root, otherwise `git -C <path> fetch` followed by a real
@@ -507,11 +549,21 @@ def clone_or_pull(
         except ManifestValidationError as exc:
             _rmtree_best_effort(staging_path)
             return InstallResult(False, coded("clone_manifest_invalid", reason=str(exc)))
+        if check_new is not None:
+            # a new installation is asked about and checked where it was cloned: nothing shows as installed until it passes
+            checked = check_new(staging_path)
+            if not checked.ok:
+                _rmtree_best_effort(staging_path)
+                return InstallResult(False, coded("new_install_not_kept", reason=checked.message), checked.output)
         if path.exists():
             _rmtree_best_effort(staging_path)
             return InstallResult(False, coded("path_appeared", path=str(path)))
-        staging_path.replace(path)
-        _checkpoint(progress, "validation", "cp_clone_promoted")
+        try:
+            staging_path.replace(path)
+        except OSError as exc:
+            _rmtree_best_effort(staging_path)
+            return InstallResult(False, coded("unexpected", error=str(exc)))
+        _checkpoint(progress, "validation" if check_new is None else "build", "cp_clone_promoted")
         return InstallResult(True, coded("cloned", path=str(path)))
 
     if not (path / ".git").is_dir():
@@ -575,6 +627,13 @@ def clone_or_pull(
         return InstallResult(False, coded("remote_manifest_invalid", reason=str(exc)))
     if _version_tuple(candidate) < _version_tuple(installed):
         return InstallResult(False, coded("anti_rollback", candidate=candidate.version, installed=installed.version))
+    try:
+        in_the_way = _local_files_in_the_way(path, candidate_sha)
+    except OSError as exc:
+        return InstallResult(False, coded("dirty_check_failed", path=str(path), code=1, detail=str(exc)))
+    if in_the_way:
+        shown = ", ".join(in_the_way[:5]) + (f" (+{len(in_the_way) - 5} more)" if len(in_the_way) > 5 else "")
+        return InstallResult(False, coded("local_file_clash", path=str(path), files=shown))
 
     if not verify_build:
         _checkpoint(progress, "validation", "cp_merge_in_place")
@@ -655,7 +714,11 @@ def clone_or_pull(
     # the promoted checkout will actually run against.
     carried_names = _carried_names(path)
     stamps_before = preserve.stamps(path, carried_names)
-    _carry_over_local_data(path, staging_path, progress=progress)
+    try:
+        _carry_over_local_data(path, staging_path, progress=progress)
+    except OSError as exc:
+        _rmtree_best_effort(staging_path)
+        return InstallResult(False, coded("carry_failed", path=str(path), error=str(exc)))
 
     _checkpoint(progress, "validation", "cp_merge_staging")
     result = _run(["git", "merge", "--ff-only", candidate_sha], cwd=staging_path, capture_output=progress is not None)
@@ -804,6 +867,8 @@ def build_environment() -> dict[str, str]:
     updater knows about; a project that does not know the variable keeps using its own choice."""
     environment = dict(os.environ)
     environment.setdefault(BUILD_PYTHON_VARIABLE, sys.executable)
+    # Tells the checks of a project that they run on a person's computer to accept an update, not in development.
+    environment[_PROFILE.env_name("CANDIDATE")] = "1"
     return environment
 
 
@@ -867,17 +932,11 @@ _SKIPPED_LINE = re.compile(r"^BUILD_TEST=SKIPPED\b", re.MULTILINE)
 def _run_shown(cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     """Runs a command showing its output as it comes (as without capture) and keeping it, so the updater can read what it said."""
     try:
-        process = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+        return process.run(cmd, cwd, env=env, show=True)
     except FileNotFoundError as exc:
         raise InstallError(coded("tool_missing", tool=cmd[0], error=str(exc))) from exc
-    lines = []
-    with process:
-        assert process.stdout is not None
-        for line in process.stdout:
-            sys.stdout.write(line)
-            sys.stdout.flush()
-            lines.append(line)
-    return subprocess.CompletedProcess(cmd, process.returncode, "".join(lines), "")
+    except process.Stopped as stopped:
+        raise _stopped(cmd, stopped) from stopped
 
 
 def _run_build_script_at(path: Path, *, progress: ProgressCallback | None = None) -> InstallResult:
@@ -917,13 +976,13 @@ def accepts_unavailable_validation() -> bool:
 def restore_tracked_changes(path: Path, *, progress: ProgressCallback | None = None) -> list[str]:
     """A build-test is meant to leave the tree as it found it. When it changed a file that git tracks, the file is put back to the committed
     content (so the checkout stays clean and the next update is not refused for local changes), and the checkpoint says which ones. Returns the paths."""
-    status = _run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=path, capture_output=True)
+    status = _run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=path, capture_output=True, cancellable=False)
     if status.returncode != 0:
         return []
     changed = [line[3:].strip().strip('"') for line in (status.stdout or "").splitlines() if line.strip()]
     if not changed:
         return []
-    restored = _run(["git", "checkout", "--", "."], cwd=path, capture_output=True)
+    restored = _run(["git", "checkout", "--", "."], cwd=path, capture_output=True, cancellable=False)
     if restored.returncode != 0:
         return []
     shown = ", ".join(changed[:5]) + (", ..." if len(changed) > 5 else "")
@@ -1061,8 +1120,21 @@ def _install_or_update_locked(
     was_existing_checkout = (workspace_root / entry.name / ".git").is_dir()
     before = installed_state(workspace_root / entry.name)
     leftovers_before = set(_orphan_staging(workspace_root, entry.name))
+    built_new: list[InstallResult] = []
+
+    def check_new(folder: Path) -> InstallResult:
+        refused_build = _confirm_build(entry, folder, "", None, progress)
+        built = refused_build if refused_build is not None else _run_build_script_at(folder, progress=progress)
+        if not built.ok and built.unavailable and accepts_unavailable_validation():
+            _checkpoint(progress, "build", "cp_build_unavailable_accepted")
+            built = InstallResult(True, built.message, built.output)
+        if built.ok:
+            restore_tracked_changes(folder, progress=progress)
+        built_new.append(built)
+        return built
+
     try:
-        results = [clone_or_pull(entry, workspace_root, verify_build=build, progress=progress)]
+        results = [clone_or_pull(entry, workspace_root, verify_build=build, progress=progress, check_new=check_new if build else None)]
     except BaseException:
         # An exception that escapes mid-flow must not strand its hidden
         # staging folder in the workspace.
@@ -1071,13 +1143,7 @@ def _install_or_update_locked(
                 _rmtree_best_effort(stray)
         raise
     if results[0].ok and build and not was_existing_checkout:
-        refused_build = _confirm_build(entry, workspace_root / entry.name, "", None, progress)
-        built = refused_build if refused_build is not None else run_build_script(entry, workspace_root, progress=progress)
-        if not built.ok and built.unavailable and accepts_unavailable_validation():
-            _checkpoint(progress, "build", "cp_build_unavailable_accepted")
-            built = InstallResult(True, built.message, built.output)
-        results.append(built)
-        restore_tracked_changes(workspace_root / entry.name, progress=progress)
+        results += built_new
     elif results[0].ok and build:
         _checkpoint(progress, "build", "cp_build_already")
     elif results[0].ok:
