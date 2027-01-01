@@ -6,11 +6,11 @@
       "repo": "URTC",
       "title": "Tool head firmware",
       "kind": "firmware",
-      "version": "0.5.8",
+      "version": "0.5.9",
       "components": [
         {
           "name": "URTC_MAIN_FIRMWARE",
-          "version": "0.5.8"
+          "version": "0.5.9"
         },
         {
           "name": "URTC_MAIN_BOOTLOADER",

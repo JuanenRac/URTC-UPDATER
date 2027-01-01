@@ -4,7 +4,7 @@
   "files": {
     "compat.json": {
       "from": "generated/compat.json",
-      "sha256": "0d72ae887c38bb54c5de4451535b4d037656223ca7b6433a872fdcb2899534d1"
+      "sha256": "e4d519d0956f7ed91fd47451315fbe046c5f54e15db043986310c1121cc4a24e"
     },
     "compat.py": {
       "from": "src/urtc_common/compat.py",
@@ -16,11 +16,11 @@
     },
     "evidence.py": {
       "from": "src/urtc_common/evidence.py",
-      "sha256": "2579898cc3878601dfcc24f859d5f15abe1fe42f54b53149a86a32f35ad8e898"
+      "sha256": "7dcda7768d5d2516e53136a82903aea566c4ec2c0a11719a130967b4c9ef2007"
     },
     "evidence_history.py": {
       "from": "src/urtc_common/evidence_history.py",
-      "sha256": "a35a774ade4dfdde2f6d8a1f0a1f59e4127ea0f0435b3f31cc7ce933bc63b09b"
+      "sha256": "599b1de231c0bcb564a1075cd782d79e726b6e1554f9733a915abf737952b289"
     },
     "evidence_history_qt.py": {
       "from": "src/urtc_common/evidence_history_qt.py",
@@ -64,15 +64,15 @@
     },
     "record_signing.py": {
       "from": "src/urtc_common/record_signing.py",
-      "sha256": "3319983cc18428409251afe87ce4d3dd6967b1d92623f41fb2ac98c611c59164"
+      "sha256": "bea5c74c2b7c2aceed8c7b346d1f71a824f5ffabb371329ff69f2731cfb60b7b"
     },
     "self_update.py": {
       "from": "src/urtc_common/self_update.py",
-      "sha256": "867a9b8152f9e7ed94e7b6f86c1734519c99dc2619f04672275038c06ca0d186"
+      "sha256": "688b795e5baad84016da215dbbe3bba6a7b36a550c4b877154818d68a04c271a"
     },
     "update_controller.py": {
       "from": "src/urtc_common/update_controller.py",
-      "sha256": "48eeb961739ed4d89c9e5456adbbce48b338f14b13d04a417cb01c3656304b33"
+      "sha256": "d5c074a300b6b07ce12d9f18273571c945b44076f55e9ee4f9b502e86221c4be"
     },
     "update_qt.py": {
       "from": "src/urtc_common/update_qt.py",
@@ -80,11 +80,11 @@
     },
     "update_service.py": {
       "from": "src/urtc_common/update_service.py",
-      "sha256": "479b44e4ffa03257e05e5f8a780065035ebaf3cd4e14db93a69d99f45c89047c"
+      "sha256": "c015dcfed08fe1eb49035c6d3184d665d5eeaa995bbe2c608529a3d7d5266d2e"
     },
     "update_strings.py": {
       "from": "src/urtc_common/update_strings.py",
-      "sha256": "a25f0a0f177487a4d670896e27e7182841f8ff9dccfda85b66998b2ca458c58a"
+      "sha256": "be393cfbec1767c5028e4febb7726fd78bd45b7eaacb1096fdf8bedeaf9ede9a"
     }
   }
 }
