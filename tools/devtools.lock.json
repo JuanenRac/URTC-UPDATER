@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source": "URTC-DEVTOOLS",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "files": {
     ".github/actions/urtc-baseline/action.yml": "5334032527b6f7b62846d0140940a0e95def5fc1c1ac367dc759436b30516567",
     "bump_manifest_version.py": "fbd3433f100e701457c2053495e2ba86771f9cb25f8d396eba2d173ef5462bda",
