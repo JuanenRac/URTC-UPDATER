@@ -49,7 +49,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Versión | `0.4.1` |
+| Versión | `0.4.2` |
 | Madurez | Establecido |
 | Tests | 1034 (`python -m pytest`) |
 | Tecnología | Python 3.10+ / PySide6 / Qt Quick (QML) / Git / GitHub raw content |
